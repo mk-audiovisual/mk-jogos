@@ -1,0 +1,27 @@
+name: Publicar v21
+on:
+  push:
+    paths:
+      - '.github/workflows/publicar-v21.yml'
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descompactar zip na raiz e remover zip
+        run: |
+          set -e
+          ls -la
+          unzip -o mk-jogos-v21.zip
+          rm mk-jogos-v21.zip
+          grep -o 'v21' index.html | head
+          ls -la
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Publicar MK Jogos v21' || echo 'nada a commitar'
+          git push
