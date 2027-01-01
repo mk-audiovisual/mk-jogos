@@ -1,0 +1,38 @@
+name: Publicar MK Jogos v10
+
+on:
+  push:
+    paths:
+      - '.github/workflows/publicar-v10.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Extrair v10 na raiz
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f mk-jogos-v10.zip
+          rm -rf /tmp/mk-v10
+          mkdir -p /tmp/mk-v10
+          unzip -q mk-jogos-v10.zip -d /tmp/mk-v10
+          INDEX=$(find /tmp/mk-v10 -name index.html | awk '{print gsub(/\//,"/"), $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
+          test -n "$INDEX"
+          SRC=$(dirname "$INDEX")
+          echo "Origem: $SRC"
+          grep -qi "v10" "$INDEX"
+          cp -a "$SRC"/. .
+          rm -f mk-jogos-v10.zip .github/workflows/publicar-v10.yml
+          rmdir .github/workflows .github 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publicar MK Jogos v10 na raiz"
+          git push origin main
