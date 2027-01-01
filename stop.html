@@ -1,4 +1,4 @@
-<!doctype html><html lang=pt-BR><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Stop MK</title><style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif}main{max-width:760px;margin:auto;padding:20px}h1{color:#f5c542;text-align:center}.card{background:#141005;border:2px solid #f5c542;border-radius:22px;padding:20px;margin:16px 0}button{background:#f5c542;border:0;border-radius:999px;padding:14px 20px;font-weight:900;font-size:17px;margin:5px;cursor:pointer}button.alt{background:#222;color:#f5c542;border:1px solid #f5c542}button:disabled{opacity:.45}input{font-size:18px;padding:12px;border-radius:12px;width:100%;margin:5px 0}.placar{font-size:18px;line-height:1.7}.galera{display:flex;flex-wrap:wrap;gap:7px}.galera span{border:1px solid #f5c542;color:#f5c542;border-radius:999px;padding:7px 12px;font-weight:700}a{color:#f5c542}#status{font-size:19px;line-height:1.5}</style></head><body><main>
+<!doctype html><html lang=pt-BR><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Stop MK</title><style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif}main{max-width:760px;margin:auto;padding:20px}h1{color:#f5c542;text-align:center}.card{background:#141005;border:2px solid #f5c542;border-radius:22px;padding:20px;margin:16px 0}button{background:#f5c542;border:0;border-radius:999px;padding:14px 20px;font-weight:900;font-size:17px;margin:5px;cursor:pointer}button.alt{background:#222;color:#f5c542;border:1px solid #f5c542}button:disabled{opacity:.45}input{font-size:18px;padding:12px;border-radius:12px;width:100%;margin:5px 0;background:#fff;color:#111;border:2px solid #f5c542}input[readonly]{background:#2a2108;color:#fff}input:disabled{background:#333;color:#aaa}#resultado{overflow-x:auto;margin-top:14px}#resultado table{border-collapse:collapse;width:100%;font-size:15px}#resultado th,#resultado td{border:1px solid #f5c542;padding:7px;text-align:left}#resultado th{color:#f5c542}.placar{font-size:18px;line-height:1.7}.galera{display:flex;flex-wrap:wrap;gap:7px}.galera span{border:1px solid #f5c542;color:#f5c542;border-radius:999px;padding:7px 12px;font-weight:700}a{color:#f5c542}#status{font-size:19px;line-height:1.5}</style></head><body><main>
 <a href=index.html>← MK Jogos</a><h1>✋ Stop MK</h1>
 <div class=card><b>Seu nome</b><input id=nome placeholder='Digite seu nome' autocomplete=name maxlength=30>
 <b>Sala online — cada um no seu celular</b><p id=salaInfo>Digite seu nome, crie uma sala ou entre pelo código/link. Todo mundo joga a mesma letra ao mesmo tempo.</p>
@@ -6,7 +6,7 @@
 <h3 style='color:#f5c542'>Na sala</h3><div class=galera id=galera><span>ninguém ainda</span></div></div>
 <div class=card><div style='text-align:center'><div style='font-size:90px;font-weight:900;color:#f5c542' id=letra>?</div><div style='font-size:34px' id=tempo>60</div>
 <button id=iniciar>▶ Iniciar para todo mundo</button><button class=alt id=parar disabled>✋ STOP!</button></div>
-<p id=status>Quem apertar iniciar sorteia a letra para todo mundo da sala. Preencha tudo começando com a letra. Quem terminar primeiro aperta STOP e para todo mundo!</p><div id=cats></div></div>
+<p id=status>Quem apertar iniciar sorteia a letra para todo mundo da sala. Preencha tudo começando com a letra. Quem terminar primeiro aperta STOP e para todo mundo!</p><div id=cats></div><div id=resultado></div></div>
 <div class=card><h2>🏆 Placar da sala</h2><div class=placar id=placar>Entre na sala para pontuar.</div></div>
 </main><script>
 const CATS=['Nome','Cidade','Animal','Comida','Objeto','Profissão'];
@@ -14,7 +14,7 @@ const SLUG={'claudinho':'claudinho','julio':'julio','felipe':'felipe','jonathan'
 const $=id=>document.getElementById(id);
 let pid=localStorage.getItem('mk-jogos-pid');if(!pid){pid='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('mk-jogos-pid',pid)}
 $('nome').value=localStorage.getItem('mk-jogos-nome')||'';
-let sala=new URLSearchParams(location.search).get('sala')||'',estado=null,rodadaVista='',encerreiVista='',enviadoVista='',voz=new Audio(),tick=null,online=false;
+let sala=new URLSearchParams(location.search).get('sala')||'',estado=null,rodadaVista='',encerreiVista='',enviadoVista='',participeiVista='',ativaVista='',resultadoVista='',proximaTimer=null,voz=new Audio(),tick=null,online=false;
 CATS.forEach(c=>{let d=document.createElement('div');d.innerHTML='<label>'+c+'<input data-cat="'+c+'" autocomplete=off disabled></label>';$('cats').appendChild(d)});
 function meuNome(){let n=$('nome').value.trim();if(n)localStorage.setItem('mk-jogos-nome',n);return n}
 function norm(s){return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase()}
@@ -45,45 +45,61 @@ let pts=e.pontos||{};let lista=Object.keys(jog).map(id=>({nome:jog[id].nome,p:pt
 $('placar').innerHTML=lista.length?lista.map(x=>'<div>'+esc(x.nome)+' — <b>'+x.p+'</b> pontos</div>').join(''):'Entre na sala para pontuar.';
 if(e.rodada&&e.rodada.id!==rodadaVista){rodadaVista=e.rodada.id;mostrarRodada(e.rodada)}
 if(e.rodada)acompanharRodada(e.rodada)}
-function campos(ligar){document.querySelectorAll('#cats input').forEach(i=>{i.disabled=!ligar;if(ligar)i.value=''})}
-function mostrarRodada(r){$('letra').textContent=r.letra;campos(true);$('parar').disabled=false;
-$('status').textContent='✋ Valendo, '+meuNome()+'! Tudo com a letra '+r.letra+'. Quem terminar aperta STOP!';
-falarArquivo('stop-valendo.mp3');clearInterval(tick);tick=setInterval(()=>acompanharRodada((estado||{}).rodada||r),250);
-let primeiro=document.querySelector('#cats input');if(primeiro)primeiro.focus()}
+function campos(modo){document.querySelectorAll('#cats input').forEach(i=>{if(modo==='valendo'){i.disabled=false;i.readOnly=false}else if(modo==='encerrada'){i.disabled=false;i.readOnly=true}else{i.disabled=true;i.readOnly=false}})}
+function mostrarRodada(r){$('letra').textContent=r.letra;$('iniciar').style.display='none';$('parar').disabled=true;$('resultado').innerHTML='';participeiVista=r.id;ativaVista='';campos('aguardando');document.querySelectorAll('#cats input').forEach(i=>i.value='');
+$('status').textContent='✋ Prepara, '+meuNome()+'! Letra '+r.letra+' valendo já já...';
+clearInterval(tick);tick=setInterval(()=>acompanharRodada((estado||{}).rodada||r),250);acompanharRodada(r)}
 function minhasRespostas(){let resp={};document.querySelectorAll('#cats input').forEach(i=>resp[i.dataset.cat]=i.value.trim());return resp}
-async function enviarRespostas(r){if(enviadoVista===r.id)return;enviadoVista=r.id;
+async function enviarRespostas(r){if(enviadoVista===r.id||participeiVista!==r.id)return;enviadoVista=r.id;
 let resp={};resp[pid]={nome:meuNome(),cats:minhasRespostas(),ts:Date.now()};
 try{await atualizar({rodada:Object.assign({},r,{respostas:resp})})}catch(e){}}
 function pontuarRodada(r){let resp=r.respostas||{};let ganhos={};
 CATS.forEach(c=>{let contagem={};Object.keys(resp).forEach(id=>{let v=norm(resp[id].cats[c]);if(v&&v[0]===norm(r.letra))contagem[v]=(contagem[v]||0)+1});
 Object.keys(resp).forEach(id=>{let v=norm(resp[id].cats[c]);let p=(!v||v[0]!==norm(r.letra))?0:(contagem[v]>1?5:10);ganhos[id]=(ganhos[id]||0)+p})});
 return ganhos}
+function detalheRodada(r){let resp=r.respostas||{};let det={};CATS.forEach(c=>{let contagem={};Object.keys(resp).forEach(id=>{let v=norm(resp[id].cats[c]);if(v&&v[0]===norm(r.letra))contagem[v]=(contagem[v]||0)+1});Object.keys(resp).forEach(id=>{let v=norm(resp[id].cats[c]);det[id]=det[id]||{};det[id][c]=(!v||v[0]!==norm(r.letra))?0:(contagem[v]>1?5:10)})});return det}
+function mostrarResultado(r,ganhos){if(resultadoVista===r.id)return;resultadoVista=r.id;let resp=r.respostas||{};let det=detalheRodada(r);let ids=Object.keys(resp).sort((a,b)=>(ganhos[b]||0)-(ganhos[a]||0));
+if(!ids.length){$('resultado').innerHTML='<h3 style=color:#f5c542>Resultado da rodada</h3><p>Ninguém respondeu.</p>';return}
+let h='<h3 style=color:#f5c542>Resultado — letra '+esc(r.letra)+'</h3><table><tr><th>Jogador</th>'+CATS.map(c=>'<th>'+c+'</th>').join('')+'<th>Total</th></tr>';
+ids.forEach(id=>{h+='<tr><td><b>'+esc(resp[id].nome)+'</b></td>'+CATS.map(c=>'<td>'+esc(resp[id].cats[c]||'—')+'<br><b>+'+((det[id]||{})[c]||0)+'</b></td>').join('')+'<td><b>'+(ganhos[id]||0)+'</b></td></tr>'});
+$('resultado').innerHTML=h+'</table>'}
+function letraDeterministica(seed){let letras='ABCDEFGHILMNOPRSTUV';let h=0;for(let i=0;i<seed.length;i++)h=(h*31+seed.charCodeAt(i))>>>0;return letras[h%letras.length]}
+function agendarProxima(r){clearTimeout(proximaTimer);let souResponsavel=!sala||(r.parouPor&&r.parouPor.id===pid)||r.criador===pid;let espera=souResponsavel?10000:16000;let fim=Date.now()+espera;
+let conta=setInterval(()=>{if(!estado||!estado.rodada||estado.rodada.id!==r.id){clearInterval(conta);return}let resta=Math.max(0,Math.ceil((fim-Date.now())/1000));$('status').innerHTML='✋ Rodada encerrada! Próxima rodada automática em <b>'+resta+'</b> segundos...';if(resta<=0)clearInterval(conta)},500);
+proximaTimer=setTimeout(()=>{if(estado&&estado.rodada&&estado.rodada.id===r.id)iniciar(letraDeterministica(r.id+'prox'),r.id+'-prox')},espera)}
 async function fecharRodada(r){if(encerreiVista===r.id)return;encerreiVista=r.id;clearInterval(tick);
-campos(false);$('parar').disabled=true;$('tempo').textContent='0';
+campos('encerrada');$('parar').disabled=true;$('iniciar').style.display='none';$('tempo').textContent='0';
 await enviarRespostas(r);
 setTimeout(async()=>{try{let atual=await lerEstado();if(!atual||!atual.rodada||atual.rodada.id!==r.id)return;
 let ganhos=pontuarRodada(atual.rodada);let resp=atual.rodada.respostas||{};
 let linhas=Object.keys(resp).map(id=>esc(resp[id].nome)+' fez <b>'+(ganhos[id]||0)+'</b> pontos').join(' · ');
-$('status').innerHTML='✋ STOP! Letra '+atual.rodada.letra+'. '+(linhas||'Ninguém respondeu.')+' Aperta Iniciar pra próxima!';
+mostrarResultado(atual.rodada,ganhos);$('status').innerHTML='✋ STOP! Letra '+atual.rodada.letra+'. '+(linhas||'Ninguém respondeu.');agendarProxima(atual.rodada);
 let meu=ganhos[pid]||0;falar(meuNome(),meu>=40);
 if(!atual.rodada.pontuado){let pts=Object.assign({},atual.pontos||{});Object.keys(ganhos).forEach(id=>pts[id]=(pts[id]||0)+ganhos[id]);
 await atualizar({pontos:pts,rodada:Object.assign({},atual.rodada,{pontuado:true})})}
-}catch(e){$('status').textContent='✋ STOP! Sem servidor pra fechar a pontuação agora — aperta Iniciar pra próxima.'}},2500)}
+}catch(e){let ganhos=pontuarRodada(r);mostrarResultado(r,ganhos);agendarProxima(r)}},2500)}
 function acompanharRodada(r){if(!r||r.id!==rodadaVista)return;
-let resta=Math.ceil((r.iniciaEm+60000-Date.now())/1000);
+let agora=Date.now();
+if(!r.parouPor&&agora<r.iniciaEm){$('tempo').textContent=Math.ceil((r.iniciaEm-agora)/1000);return}
+if(!r.parouPor&&ativaVista!==r.id){ativaVista=r.id;campos('valendo');$('parar').disabled=false;$('iniciar').style.display='none';
+$('status').textContent='✋ Valendo, '+meuNome()+'! Tudo com a letra '+r.letra+'. Preenche tudo e aperta STOP!';
+falarArquivo('stop-valendo.mp3');let primeiro=document.querySelector('#cats input');if(primeiro)primeiro.focus()}
+let resta=Math.ceil((r.iniciaEm+60000-agora)/1000);
 if(resta>0&&!r.parouPor){$('tempo').textContent=resta;if(resta===10&&!r._avisou){r._avisou=true;falarArquivo('stop-tempo.mp3')}return}
 if(r.parouPor&&encerreiVista!==r.id)$('status').textContent='✋ '+r.parouPor.nome+' gritou STOP! Parou todo mundo!';
 fecharRodada(r)}
-async function iniciar(){let nome=meuNome();if(!nome){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}
-let letras='ABCDEFGHILMNOPRSTUV';let letra=letras[Math.floor(Math.random()*letras.length)];
-let rodada={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),letra:letra,iniciaEm:Date.now()+1500,criador:pid,respostas:{},parouPor:null,pontuado:false};
+async function iniciar(letraFixa,idFixo){let nome=meuNome();if(!nome){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}
+let letras='ABCDEFGHILMNOPRSTUV';let letra=letraFixa||letras[Math.floor(Math.random()*letras.length)];
+let rodada={id:idFixo||('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),letra:letra,iniciaEm:Date.now()+1500,criador:pid,respostas:{},parouPor:null,pontuado:false};
 if(!sala){estado=mesclar(estado||{},{rodada:rodada});estado.jogadores=estado.jogadores||{};estado.jogadores[pid]={nome:nome,ts:Date.now()};rodadaVista='';render();return}
 $('iniciar').disabled=true;
 try{await atualizar({rodada:rodada});$('salaInfo').textContent='Sala '+sala+' online. Manda o link pra galera entrar!'}
 catch(e){estado=mesclar(estado||{},{rodada:rodada});estado.jogadores=estado.jogadores||{};estado.jogadores[pid]={nome:nome,ts:Date.now()};rodadaVista='';render();
 $('salaInfo').textContent='Sala '+sala+' sem servidor agora — jogando neste aparelho, sincroniza quando voltar.'}
 $('iniciar').disabled=false}
-async function parar(){let r=(estado||{}).rodada;if(!r||encerreiVista===r.id)return;
+async function parar(){let r=(estado||{}).rodada;if(!r||encerreiVista===r.id||ativaVista!==r.id)return;
+let resp=minhasRespostas();let faltando=CATS.filter(c=>!resp[c]);
+if(faltando.length&&!confirm('Ainda falta preencher: '+faltando.join(', ')+'.\n\nQuer gritar STOP assim mesmo e parar todo mundo?'))return;
 let nome=meuNome();
 if(sala&&online){try{await atualizar({rodada:Object.assign({},r,{parouPor:{id:pid,nome:nome,ts:Date.now()}})});return}catch(e){}}
 if(estado&&estado.rodada)estado.rodada.parouPor={id:pid,nome:nome};acompanharRodada(estado.rodada)}
@@ -99,7 +115,7 @@ try{await pedido('bingo_rooms',{method:'POST',body:JSON.stringify({id:codigo,sta
 ligarSala(codigo)};
 $('entrarSala').onclick=()=>{if(!meuNome()){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}let c=$('codigoSala').value.trim();if(c)ligarSala(c)};
 $('copiarLink').onclick=()=>{if(!sala){$('salaInfo').textContent='Crie ou entre numa sala primeiro.';return}let link=location.origin+location.pathname+'?sala='+sala;if(navigator.clipboard)navigator.clipboard.writeText(link);$('salaInfo').textContent='Link copiado: '+link};
-$('iniciar').onclick=iniciar;$('parar').onclick=parar;$('nome').onchange=presenca;
+$('iniciar').onclick=()=>iniciar();$('parar').onclick=parar;$('nome').onchange=presenca;
 setInterval(poll,900);setInterval(presenca,20000);
 if(sala)ligarSala(sala);render();
 </script></body></html>
