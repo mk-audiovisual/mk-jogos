@@ -1,0 +1,23 @@
+name: Publicar MK Jogos v23
+on:
+  push:
+    paths:
+      - '.github/workflows/publicar-v23.yml'
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair zip na raiz
+        run: |
+          unzip -o mk-jogos-v23.zip
+          rm mk-jogos-v23.zip
+      - name: Commitar arquivos publicados
+        run: |
+          git config user.name "mk-audiovisual"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Publicar MK Jogos v23" || echo "Nada para commitar"
+          git push
