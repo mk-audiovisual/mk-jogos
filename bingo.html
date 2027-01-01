@@ -2860,9 +2860,10 @@ function assignCard(code,usedIds){
 function _primeiroNome(n){return String(n||'').trim().toLowerCase().split(/\s+/)[0]||''}
 function _mesmoJogador(a,b){a=String(a||'').trim().toLowerCase();b=String(b||'').trim().toLowerCase();
   return !!a&&!!b&&(a===b||_primeiroNome(a)===_primeiroNome(b))}
-function _fantasma(x){ /* sem sinal de vida ha +2min30: registro antigo, nao bloqueia */
+function _fantasma(x){ /* v21 expiracao imediata: sem sinal de vida ha +20s
+  (presenca bate a cada 5s) = fantasma, nao bloqueia a cartela */
   var t=x&&x.updated_at?Date.parse(x.updated_at):0;
-  return !t||(Date.now()-t>150000)}
+  return !t||(Date.now()-t>20000)}
 function joinRoom(code,nome){
   code=normalizeRoomCode(code);
   nome=(nome||'').trim();
@@ -2887,7 +2888,7 @@ function joinRoom(code,nome){
       var sp=$('#speed');if(sp)sp.value=String(state.speed);
       return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=card_id,nome,marks,updated_at');
     })
-    .then(function(players){
+    .then(function processarJogadores(players){
       /* v20: voltando com o mesmo nome, recupera a cartela que ja era
          dele neste grupo (mesmo se a escolhida na tela for outra). */
       var meuRegistro=(players||[]).filter(function(x){
@@ -2898,7 +2899,20 @@ function joinRoom(code,nome){
       var existente=(players||[]).filter(function(x){return x.card_id===escolhida})[0];
       if(existente){
         var mesmoNome=_mesmoJogador(existente.nome,nome);
-        if(!mesmoNome&&!_fantasma(existente))throw new Error('cartela-ocupada:'+escolhida);
+        if(!mesmoNome&&!_fantasma(existente)){
+          /* v21: pode ser fantasma prestes a expirar (saiu/fechou sem
+             apagar). Espera o sinal vencer e reconfere UMA vez: se nao
+             bateu presenca de novo, assume; se bateu, esta vivo mesmo. */
+          var falta=21000-(Date.now()-Date.parse(existente.updated_at));
+          if(falta>0&&!processarJogadores._reconfirmou){
+            processarJogadores._reconfirmou=true;
+            errEl.textContent='Conferindo se a cartela '+fmtCard(escolhida)+' está livre...';
+            return new Promise(function(res){setTimeout(res,Math.min(falta,22000))})
+              .then(function(){return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=card_id,nome,marks,updated_at')})
+              .then(function(novos){errEl.textContent='';return processarJogadores(novos)});
+          }
+          throw new Error('cartela-ocupada:'+escolhida);
+        }
         if(!mesmoNome){ /* fantasma: assume a cartela limpa, sem marca antiga */
           return sbPatch('bingo_players?id=eq.'+encodeURIComponent(code+':'+escolhida),
             {nome:nome,marks:[],updated_at:new Date().toISOString()})
@@ -2922,6 +2936,7 @@ function joinRoom(code,nome){
         .catch(function(){throw new Error('cartela-ocupada:'+escolhida)});
     })
     .then(function(cid){
+      state._cartelaTomada=false;state._presencaEm=0;
       state.room={id:code,mode:'jogador',playerName:nome,playerCardId:cid};
       state.role='usuario';state.userCardId=cid;state.playerName=nome;state.roomId=code;
       state.chosenCardId=cid;state.lastGroup=code;
@@ -2974,14 +2989,15 @@ function startPolling(){
   stopPolling();
   if(!state.room)return;
   var tick=function(){
-    if(!state.room||document.visibilityState==='hidden')return;
-    if(state.roomLocal)trySyncLocalRoom();
-    if(state.role==='usuario'&&state.room&&state.userCardId&&
-       Date.now()-(state._presencaEm||0)>20000){
+    if(!state.room)return;
+    if(state.role==='usuario'&&state.room&&state.userCardId&&!state._cartelaTomada&&
+       Date.now()-(state._presencaEm||0)>5000){
       state._presencaEm=Date.now();
       sbPatch('bingo_players?id=eq.'+encodeURIComponent(state.room.id+':'+state.userCardId),
         {updated_at:new Date().toISOString()}).catch(function(){});
     }
+    if(document.visibilityState==='hidden')return;
+    if(state.roomLocal)trySyncLocalRoom();
     flushPendingMarks();
     pollOnce().catch(function(){setNetUI(false)});
   };
@@ -3073,6 +3089,12 @@ function pollOnce(){
       }
       if(state.role==='usuario'&&state.userCardId){
         var meu=state.players.filter(function(p){return p.card_id===state.userCardId})[0];
+        if(meu&&state.playerName&&!_mesmoJogador(meu.nome,state.playerName)){
+          state._cartelaTomada=true;
+          avisoTroca('Sua cartela foi liberada por falta de sinal e outra pessoa entrou com ela. Escolha outra cartela para voltar.');
+          leaveRoom({openJoin:true,naoApagar:true});
+          return;
+        }
         var pend=null;try{pend=JSON.parse(localStorage.getItem('bingo.pendingMarks')||'null')}catch(e){}
         if(meu&&pend&&pend.room===state.room.id&&pend.card===state.userCardId&&state.drawn.length>0){
           /* Marcacao pendente deste aparelho vence: sobe sem ser apagada
@@ -3212,7 +3234,7 @@ function resetRoom(){
      mantendo grupo, código, jogadores e cartelas. */
   sbDelete('bingo_draws?room_id=eq.'+encodeURIComponent(code)).catch(function(){})
     .then(function(){return sbDelete('bingo_winners?room_id=eq.'+encodeURIComponent(code)).catch(function(){});})
-    .then(function(){return sbPatch('bingo_players?room_id=eq.'+encodeURIComponent(code),{marks:[],updated_at:now}).catch(function(){});})
+    .then(function(){return sbPatch('bingo_players?room_id=eq.'+encodeURIComponent(code),{marks:[]}) /* v21: sem updated_at p/ nao reviver fantasma */.catch(function(){});})
     .then(function(){return sbPatch('bingo_rooms?id=eq.'+encodeURIComponent(code),{status:'aguardando',winner_name:null,winner_card_id:null,winner_at:null,updated_at:new Date().toISOString()}).catch(function(){});})
     .then(function(){
       doReset(true);
@@ -3309,9 +3331,12 @@ function leaveRoom(opts){
   var cartelaGuardada=state.userCardId||state.chosenCardId;
   var grupoGuardado=state.room?state.room.id:state.lastGroup;
   stopPolling();setLocalRoomWarn(false);pauseAuto();
-  /* v20: sair NAO apaga nada no servidor — nem a sala, nem o jogador,
-     nem a cartela/marcacoes. So "Encerrar jogo e limpar" (orador) e a
-     area do dono apagam. Assim da pra voltar pro mesmo grupo depois. */
+  /* v21: sair libera a cartela NA HORA (apaga so o registro do jogador;
+     a sala continua). Voltando com o mesmo nome, entra de novo e as
+     marcacoes guardadas neste aparelho continuam valendo. */
+  if(eraJogador&&grupoGuardado&&cartelaGuardada&&!opts.naoApagar){
+    sbDelete('bingo_players?id=eq.'+encodeURIComponent(grupoGuardado+':'+cartelaGuardada)).catch(function(){});
+  }
   var marksBackup=cloneMarks();
   state.room=null;state.roomId='';state.role=null;
   localStorage.removeItem('bingo.room');
