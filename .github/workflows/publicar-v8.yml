@@ -1,0 +1,39 @@
+name: Publicar MK Jogos v8
+
+on:
+  push:
+    paths:
+      - ".github/workflows/publicar-v8.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair v8 para a raiz e conferir selo
+        run: |
+          set -e
+          test -f mk-jogos-v8.zip
+          mkdir -p /tmp/mk8
+          unzip -o mk-jogos-v8.zip -d /tmp/mk8
+          SRC="$(dirname "$(find /tmp/mk8 -name index.html | head -n 1)")"
+          test -n "$SRC"
+          test -f "$SRC/index.html"
+          grep -Ei "v8" "$SRC/index.html" | head -n 5
+          cp CNAME /tmp/CNAME.bak 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$SRC"/. .
+          if [ ! -f CNAME ] && [ -f /tmp/CNAME.bak ]; then cp /tmp/CNAME.bak CNAME; fi
+          rm -f mk-jogos-v8.zip
+          grep -Ei "v8" index.html | head -n 5
+          ls -la
+      - name: Commitar publicação
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publicar MK Jogos v8 na raiz" || echo "Sem mudanças"
+          git push
