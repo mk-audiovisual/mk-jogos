@@ -464,7 +464,7 @@ function responder(escolha){
   if(respondida) return;
   respondida = true;
   pararTimer(); pararAudio();
-  var acertou = escolha === atual.certa;
+  var acertou = escolha === atual.certa; if(window.vozApresentador3&&jogadorAtual)vozApresentador3(jogadorAtual.nome,acertou);
   var botoes = $("q-opts").querySelectorAll(".opt");
   botoes.forEach(function(b, i){
     b.disabled = true;
@@ -591,5 +591,5 @@ function confete(n){
 /*MK_JOGOS_PRE*/ addPlayer("Claudinho");addPlayer("Júlio");addPlayer("Felipe");addPlayer("Jonathan");addPlayer("David");addPlayer("Mayara");addPlayer("Mikael");addPlayer("Mikaelly");addPlayer("Sônia");addPlayer("César");
 renderPlayers(); renderChips(); atualizarPool();
 </script>
-<a href="./" style="position:fixed;left:10px;bottom:10px;z-index:9999;background:#111;color:#f5c542;border:1px solid #f5c542;border-radius:999px;padding:10px 14px;font-weight:700;text-decoration:none;font-family:system-ui">← MK Jogos</a></body>
+<a href="./" style="position:fixed;left:10px;bottom:10px;z-index:9999;background:#111;color:#f5c542;border:1px solid #f5c542;border-radius:999px;padding:10px 14px;font-weight:700;text-decoration:none;font-family:system-ui">← MK Jogos</a><script>window.vozApresentador3=function(nome,certo){var m={'Claudinho':'claudinho','Júlio':'julio','Felipe':'felipe','Jonathan':'jonathan','David':'david','Mayara':'mayara','Mikael':'mikael','Mikaelly':'mikaelly','Sônia':'sonia','César':'cesar'};var sl=m[nome];if(!sl)return;new Audio('voz/'+sl+(certo?'-acertou.mp3':'-errou.mp3')).play().catch(function(){})};</script></body>
 </html>
