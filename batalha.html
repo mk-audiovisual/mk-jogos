@@ -22,8 +22,21 @@ let sala=new URLSearchParams(location.search).get('sala')||'',estado=null,rodada
 audio.preload='auto';
 function meuNome(){let n=$('nome').value.trim();if(n)localStorage.setItem('mk-jogos-nome',n);return n}
 function norm(s){return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase()}
-function falar(nome,certo){let s=SLUG[norm(nome)];voz.src='voz/'+(s?s+(certo?'-acertou.mp3':'-errou.mp3'):(certo?'batalha-acertou-generico.mp3':'batalha-errou-generico.mp3'));voz.play().catch(()=>{})}
-function falarArquivo(f){voz.src='voz/'+f;voz.play().catch(()=>{})}
+/* v14: voz com NOME em todos os celulares. Nome completo ("Claudinho
+   Maceio") casa pelo primeiro nome; arquivos proprios da Batalha.
+   So fala de quem clicou: acertou so o vencedor, errou so quem errou. */
+function falar(nome,certo){let primeiro=norm(nome).split(' ')[0];let s=SLUG[primeiro];
+voz.pause();voz.muted=false;voz.volume=1;
+voz.src='voz/'+(s?'batalha-'+s+(certo?'-acertou.mp3':'-errou.mp3'):(certo?'batalha-acertou-generico.mp3':'batalha-errou-generico.mp3'));
+let tocar=()=>voz.play().catch(()=>{setTimeout(()=>voz.play().catch(()=>{}),600)});
+if(voz.readyState>=2)tocar();else{voz.oncanplay=()=>{voz.oncanplay=null;tocar()};voz.load()}}
+function falarArquivo(f){voz.pause();voz.muted=false;voz.volume=1;voz.src='voz/'+f;voz.play().catch(()=>{})}
+/* Libera o som da voz no primeiro toque em qualquer botao: sem isso o
+   navegador bloqueia a voz que chega pelo servidor nos outros celulares. */
+let vozLiberada=false;
+document.addEventListener('pointerdown',()=>{if(vozLiberada)return;vozLiberada=true;
+try{voz.muted=true;voz.src='voz/batalha-valendo.mp3';let pr=voz.play();
+if(pr)pr.then(()=>{voz.pause();voz.currentTime=0;voz.muted=false}).catch(()=>{voz.muted=false})}catch(e){voz.muted=false}},true);
 const BASES=['https://servidor.mkaudiovisualoficial.com.br'];
 async function pedido(path,opts){let erro;for(let vez=0;vez<3;vez++)for(let b of BASES){try{let ctl=new AbortController();let t=setTimeout(()=>ctl.abort(),4000);
 let r=await fetch(b+'/api/bingo/rest/'+path,Object.assign({headers:{'Content-Type':'application/json'},signal:ctl.signal},opts||{}));clearTimeout(t);
@@ -92,7 +105,8 @@ document.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(i===r.certa
 if(r.vencedor){$('status').textContent='🎉 Nossa, '+r.vencedor.nome+'! Você acertou primeiro! Parabéns! Era '+m[2]+', de '+m[3]+'. +10 pontos! Próxima música já vem...';
 if(ultimoVista!==r.vencedor.ts){ultimoVista=r.vencedor.ts;falar(r.vencedor.nome,true)}
 if(r.vencedor.id===pid||r.criador===pid){clearTimeout(proxTimer);proxTimer=setTimeout(()=>iniciar(true),6000)}}
-else{$('status').textContent='⏰ Ninguém acertou! Era '+m[2]+', de '+m[3]+'. Próxima já vem...';
+else{if(r.ultimo&&!r.ultimo.certo&&ultimoVista!==r.ultimo.ts){ultimoVista=r.ultimo.ts;falar(r.ultimo.nome,false)}
+$('status').textContent='⏰ Ninguém acertou! Era '+m[2]+', de '+m[3]+'. Próxima já vem...';
 if(r.criador===pid){clearTimeout(proxTimer);proxTimer=setTimeout(()=>iniciar(true),5000)}}}}
 if(r.fase==='tocando'&&r.fimEm&&Date.now()>r.fimEm&&r.criador===pid&&encerreiVista!==r.id){encerreiVista=r.id;atualizar({rodada:Object.assign({},r,{fase:'fim'})}).catch(()=>{})}}
 async function retomar(r){try{let atual=await lerEstado();if(!atual||!atual.rodada||atual.rodada.id!==r.id||atual.rodada.fase!=='pausa')return;
