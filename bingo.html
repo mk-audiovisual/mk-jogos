@@ -1335,11 +1335,13 @@ function tocarProximo(){
   var item=audioFila.shift();if(!item)return;
   var nome=typeof item==='string'?item:item.nome;
   var interacao=typeof item==='object'&&!!item.interacao;
-  var trecho=interacao?AUDIO_MAPA_INTERACAO[nome]:(AUDIO_MAPA[nome]||AUDIO_MAPA_INTERACAO[nome]);
+  var trecho=item.arquivo?[0,9]:(interacao?AUDIO_MAPA_INTERACAO[nome]:(AUDIO_MAPA[nome]||AUDIO_MAPA_INTERACAO[nome]));
   if(!trecho){dispararInicio(item);dispararFim(item);tocarProximo();return;}
   audioTocando=true;audioAtualInteracao=interacao;audioItemAtual=item;
   var geracao=++audioGeracao;
-  var a=garantirAudio(interacao||!AUDIO_MAPA[nome]);
+  var a;
+  if(item.arquivo){if(!audioEls.frases24){audioEls.frases24=new Audio();audioEls.frases24.preload='auto';}a=audioEls.frases24;audioEl=a;if(a.src.indexOf(item.arquivo)<0)a.src=item.arquivo;}
+  else a=garantirAudio(interacao||!AUDIO_MAPA[nome]);
   Object.keys(audioEls).forEach(function(k){if(audioEls[k]!==a){try{audioEls[k].pause()}catch(e){}}}); /* v17 canal unico: para anterior */
   var inicio=trecho[0],duracao=trecho[1];
   /* v22: a bola cai JUNTO com o comeco da fala. O inicio real e o evento
@@ -1386,6 +1388,9 @@ function tocarProximo(){
 /* Prioridade: número/evento do jogo SEMPRE na frente da interação.
    Interação atrasada é pulada (nunca atrasa o sorteio, nem no turbo);
    se um número chega enquanto uma interação toca, ela é interrompida. */
+var FRASES24={ganhou:16,perdeu:16,oi:12,zoacao:16,valendo:12,proxima:12,tempo:8,final:12};
+function fraseVariada(cat){try{let k='mk-frases24-'+cat,b=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(b)||!b.length){b=Array.from({length:FRASES24[cat]},(_,i)=>i+1);for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));let t=b[i];b[i]=b[j];b[j]=t}let ult=+localStorage.getItem(k+'-ult')||0;if(b.length>1&&b[0]===ult){let t=b[0];b[0]=b[1];b[1]=t}}let n=b.shift();localStorage.setItem(k,JSON.stringify(b));localStorage.setItem(k+'-ult',String(n));return 'frase-'+cat+'-'+String(n).padStart(2,'0')+'.mp3'}catch(e){return 'frase-'+cat+'-01.mp3'}}
+function falarFrase(cat){if(!state.voiceOn)return;preCarregarAudios();if(audioFila.some(function(x){return x.interacao}))return;audioFila.push({nome:'frase24',arquivo:'voz/'+fraseVariada(cat),interacao:true});tocarProximo();}
 function falarGravado(nome,interacao,opts){
   opts=opts||{};
   if(!state.voiceOn){
@@ -1612,7 +1617,7 @@ function flutuarReacao(emoji,nome){
   reacoesJanela.push(agoraR);
   if(reacoesJanela.length>=5&&agoraR-ultimoComentarioReacao>60000){
     ultimoComentarioReacao=agoraR;reacoesJanela=[];
-    falarInteracao(Math.random()<.5?'reacao-animada':'reacao-zoacao');
+    falarFrase('zoacao');
   }
   var layer=document.querySelector('#reactionLayer');if(!layer)return;
   var d=document.createElement('div');d.className='floatReact';
@@ -2342,7 +2347,7 @@ function finalizarPodio(comVoz){
     state.winner={name:state.podio[0].nome,cardId:state.podio[0].cardId,me:state.podio[0].cardId===state.userCardId};
     bannerPodio('🏆 Pódio: '+state.podio.map(function(e,i){return medalhaLugar(i+1)+' '+e.nome}).join(' · '));
   }
-  if(comVoz)falarGravado('podio-final');
+  if(comVoz)falarFrase('final');
   renderPodio();renderCards();atualizarSuspense();
 }
 /* Registra uma colocação neste aparelho (local ou vinda do servidor).
@@ -2361,7 +2366,7 @@ function registrarColocacao(nome,cardId,anunciar){
     announceWin(cardId,nome||nomeDoJogador(cardId),lugar);
     bannerPodio(medalhaLugar(lugar)+' '+lugar+'º lugar: '+(nome||nomeDoJogador(cardId))+'! Cartela '+fmtCard(cardId)
       +(fechou?'':' — aguardando o orador: continuar ou parar?'));
-    if(fechou)falarGravado('podio-final');
+    if(fechou)falarFrase('final');
   }
   setDrawEnabled();renderPodio();renderCards();renderPlayers();atualizarSuspense();
   return lugar;
@@ -2386,7 +2391,7 @@ function continuarJogoPodio(){
   if(state.role!=='globo'||!state.aguardandoDecisao||state.gameOver)return;
   state.aguardandoDecisao=false;
   state.suprimirVozContinuar=true;
-  falarGravado('continua-jogo');
+  falarFrase('proxima');
   toastFun('▶ Valendo o '+(state.podio.length+1)+'º lugar! Ninguém sai do grupo.');
   bannerPodio('▶ O jogo continua! Valendo o '+(state.podio.length+1)+'º lugar.');
   if(state.room){
@@ -2736,7 +2741,7 @@ function enterAsOrador(forceNew){
     $('#roomCodeBig').textContent=code;mostrarNomeGrupo();
     addGroup(code,'orador',state.groupName||'');
     track('criou_sala');
-    falarInteracao('abertura-turma');
+    falarFrase('oi');
     hideRoleScreen();applyRole();
     setLocalRoomWarn(!!local);
     if(btn){btn.disabled=false;btn.style.opacity=1}
@@ -2839,7 +2844,7 @@ function gerarNovoGrupo(){
       addGroup(nova.code,'orador',state.groupName||'');
       hideRoleScreen();applyRole();
       setLocalRoomWarn(!!nova.local);
-      avisoTroca('➕ Grupo "'+state.groupName+'" criado! Código '+nova.code+' — passe esse código para a galera entrar.');falarInteracao('abertura-turma');
+      avisoTroca('➕ Grupo "'+state.groupName+'" criado! Código '+nova.code+' — passe esse código para a galera entrar.');falarFrase('oi');
       track('gerou_grupo');
     })
     .then(function(){
@@ -3057,7 +3062,7 @@ function pollOnce(){
             /* orador mandou continuar: valendo a próxima colocação */
             state.aguardandoDecisao=false;
             if(!state.suprimirVozContinuar){
-              falarGravado('continua-jogo');
+              falarFrase('proxima');
               toastFun('▶ O jogo continua! Valendo o '+(state.podio.length+1)+'º lugar.');
               bannerPodio('▶ O jogo continua! Valendo o '+(state.podio.length+1)+'º lugar.');
             }

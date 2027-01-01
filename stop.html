@@ -43,8 +43,10 @@ CATS.forEach(c=>{let d=document.createElement('div');d.innerHTML='<label>'+c+'<i
 function meuNome(){let n=$('nome').value.trim();if(n)localStorage.setItem('mk-jogos-nome',n);return n}
 function norm(s){return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase()}
 function esc(s){return String(s||'').replace(/[<>&]/g,'')}
-function falarArquivo(f){let g=++vozGen;voz.pause();voz.muted=false;voz.volume=1;voz.src='voz/'+f;voz.play().catch(()=>{setTimeout(()=>{if(g===vozGen)voz.play().catch(()=>{})},500)})}
-function falar(nome,bem){let s=SLUG[norm(nome)];falarArquivo(s?s+(bem?'-acertou.mp3':'-errou.mp3'):(bem?'batalha-acertou-generico.mp3':'batalha-errou-generico.mp3'))}
+const FRASES24={ganhou:16,perdeu:16,oi:12,zoacao:16,valendo:12,proxima:12,tempo:8,final:12};
+function fraseVariada(cat){try{let k='mk-frases24-'+cat,b=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(b)||!b.length){b=Array.from({length:FRASES24[cat]},(_,i)=>i+1);for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));let t=b[i];b[i]=b[j];b[j]=t}let ult=+localStorage.getItem(k+'-ult')||0;if(b.length>1&&b[0]===ult){let t=b[0];b[0]=b[1];b[1]=t}}let n=b.shift();localStorage.setItem(k,JSON.stringify(b));localStorage.setItem(k+'-ult',String(n));return 'frase-'+cat+'-'+String(n).padStart(2,'0')+'.mp3'}catch(e){return 'frase-'+cat+'-01.mp3'}}
+function falarArquivo(f,depois){let g=++vozGen;voz.pause();voz.muted=false;voz.volume=1;voz.src='voz/'+f;voz.onended=depois?()=>{if(g===vozGen){voz.onended=null;falarArquivo(depois)}}:null;voz.play().catch(()=>{setTimeout(()=>{if(g===vozGen)voz.play().catch(()=>{})},500)})}
+function falar(nome,bem){let s=SLUG[norm(nome)];if(s)falarArquivo(s+(bem?'-acertou.mp3':'-errou.mp3'),fraseVariada(bem?'ganhou':'perdeu'));else falarArquivo(fraseVariada(bem?'ganhou':'perdeu'))}
 const BASES=['https://servidor.mkaudiovisualoficial.com.br'];
 async function pedido(path,opts){let erro;for(let vez=0;vez<3;vez++)for(let b of BASES){try{let ctl=new AbortController();let t=setTimeout(()=>ctl.abort(),4000);
 let r=await fetch(b+'/api/bingo/rest/'+path,Object.assign({headers:{'Content-Type':'application/json'},signal:ctl.signal},opts||{}));clearTimeout(t);
@@ -133,9 +135,9 @@ let agora=Date.now();
 if(!r.parouPor&&agora<r.iniciaEm){$('tempo').textContent=Math.ceil((r.iniciaEm-agora)/1000);return}
 if(!r.parouPor&&ativaVista!==r.id){ativaVista=r.id;campos('valendo');$('parar').disabled=false;$('iniciar').style.display='none';
 $('status').textContent='✋ Valendo, '+meuNome()+'! Tudo com a letra '+r.letra+'. Preenche tudo e aperta STOP!';
-falarArquivo('stop-valendo.mp3');let primeiro=document.querySelector('#cats input');if(primeiro)primeiro.focus()}
+falarArquivo(fraseVariada('valendo'));let primeiro=document.querySelector('#cats input');if(primeiro)primeiro.focus()}
 let resta=Math.ceil((r.iniciaEm+60000-agora)/1000);
-if(resta>0&&!r.parouPor){$('tempo').textContent=resta;if(resta===10&&!r._avisou){r._avisou=true;falarArquivo('stop-tempo.mp3')}return}
+if(resta>0&&!r.parouPor){$('tempo').textContent=resta;if(resta===10&&!r._avisou){r._avisou=true;falarArquivo(fraseVariada('tempo'))}return}
 if(r.parouPor&&encerreiVista!==r.id)$('status').textContent='✋ '+r.parouPor.nome+' gritou STOP! Parou todo mundo!';
 fecharRodada(r)}
 async function iniciar(letraFixa,idFixo){let nome=meuNome();if(!nome){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}
@@ -192,4 +194,4 @@ $('copiarLink').onclick=()=>{if(!sala){$('salaInfo').textContent='Crie ou entre 
 $('iniciar').onclick=()=>iniciar();$('parar').onclick=parar;$('nome').onchange=presenca;
 setInterval(poll,900);setInterval(presenca,20000);
 if(sala){let n16=sala;sala='';entrarSalaNome16(n16)}render();
-</script></body></html>
+</script><script>document.addEventListener('pointerdown',function oi24(){document.removeEventListener('pointerdown',oi24);setTimeout(function(){if(voz.paused)falarArquivo(fraseVariada('oi'))},400)},true);</script></body></html>

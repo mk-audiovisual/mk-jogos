@@ -834,9 +834,11 @@ function norm(s){return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().t
 /* v14: voz com NOME em todos os celulares. Nome completo ("Claudinho
    Maceio") casa pelo primeiro nome; arquivos proprios da Batalha.
    So fala de quem clicou: acertou so o vencedor, errou so quem errou. */
+const FRASES24={ganhou:16,perdeu:16,oi:12,zoacao:16,valendo:12,proxima:12,tempo:8,final:12};
+function fraseVariada(cat){try{let k='mk-frases24-'+cat,b=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(b)||!b.length){b=Array.from({length:FRASES24[cat]},(_,i)=>i+1);for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));let t=b[i];b[i]=b[j];b[j]=t}let ult=+localStorage.getItem(k+'-ult')||0;if(b.length>1&&b[0]===ult){let t=b[0];b[0]=b[1];b[1]=t}}let n=b.shift();localStorage.setItem(k,JSON.stringify(b));localStorage.setItem(k+'-ult',String(n));return 'frase-'+cat+'-'+String(n).padStart(2,'0')+'.mp3'}catch(e){return 'frase-'+cat+'-01.mp3'}}
 function falar(nome,certo){let primeiro=norm(nome).split(' ')[0];let s=SLUG[primeiro];let g=++vozGen;
 voz.pause();voz.muted=false;voz.volume=1;
-voz.src='voz/'+(s?'batalha-'+s+(certo?'-acertou.mp3':'-errou.mp3'):(certo?'batalha-acertou-generico.mp3':'batalha-errou-generico.mp3'));
+voz.src='voz/'+(s?'batalha-'+s+(certo?'-acertou.mp3':'-errou.mp3'):fraseVariada(certo?'ganhou':'perdeu'));voz.onended=()=>{if(s&&g===vozGen){voz.onended=null;voz.src='voz/'+fraseVariada(certo?'ganhou':'perdeu');voz.play().catch(()=>{})}};
 let tocar=()=>{if(g!==vozGen)return;voz.play().catch(()=>{setTimeout(()=>{if(g===vozGen)voz.play().catch(()=>{})},600)})};
 if(voz.readyState>=2)tocar();else{voz.oncanplay=()=>{voz.oncanplay=null;if(g===vozGen)tocar()};voz.load()}}
 function falarArquivo(f){vozGen++;voz.pause();voz.muted=false;voz.volume=1;voz.src='voz/'+f;voz.play().catch(()=>{})}
@@ -845,7 +847,7 @@ function falarArquivo(f){vozGen++;voz.pause();voz.muted=false;voz.volume=1;voz.s
 let vozLiberada=false;
 document.addEventListener('pointerdown',()=>{if(vozLiberada)return;vozLiberada=true;
 try{if(!voz.paused)return;let g=vozGen;voz.muted=true;voz.src='voz/batalha-valendo.mp3';let pr=voz.play();
-if(pr)pr.then(()=>{if(g===vozGen){voz.pause();voz.currentTime=0}voz.muted=false}).catch(()=>{voz.muted=false})}catch(e){voz.muted=false}},true);
+if(pr)pr.then(()=>{if(g===vozGen){voz.pause();voz.currentTime=0}voz.muted=false}).catch(()=>{voz.muted=false})}catch(e){voz.muted=false;setTimeout(()=>{if(voz.paused&&(!estado||!estado.rodada||estado.rodada.fase!=='tocando'))falarArquivo(fraseVariada('oi'))},400)}},true);
 const BASES=['https://servidor.mkaudiovisualoficial.com.br'];
 async function pedido(path,opts){let erro;for(let vez=0;vez<3;vez++)for(let b of BASES){try{let ctl=new AbortController();let t=setTimeout(()=>ctl.abort(),4000);
 let r=await fetch(b+'/api/bingo/rest/'+path,Object.assign({headers:{'Content-Type':'application/json'},signal:ctl.signal},opts||{}));clearTimeout(t);
