@@ -69,7 +69,7 @@ $('placar').innerHTML=lista.length?lista.map(x=>'<div>'+esc(x.nome)+' — <b>'+x
 if(e.rodada&&e.rodada.id!==rodadaVista){rodadaVista=e.rodada.id;mostrarRodada(e.rodada)}
 if(e.rodada)acompanharRodada(e.rodada)}
 function campos(modo){document.querySelectorAll('#cats input').forEach(i=>{if(modo==='valendo'){i.disabled=false;i.readOnly=false}else if(modo==='encerrada'){i.disabled=false;i.readOnly=true}else{i.disabled=true;i.readOnly=false}})}
-function mostrarRodada(r){$('letra').textContent=r.letra;$('iniciar').style.display='none';$('parar').disabled=true;$('resultado').innerHTML='';participeiVista=r.id;ativaVista='';campos('aguardando');document.querySelectorAll('#cats input').forEach(i=>i.value='');
+function mostrarRodada(r){$('letra').textContent=r.letra;$('iniciar').style.display='none';$('parar').disabled=true;$('resultado').innerHTML='';participeiVista=r.id;ativaVista='';resultadoVista='';campos('aguardando');document.querySelectorAll('#cats input').forEach(i=>i.value='');
 $('status').textContent='✋ Prepara, '+meuNome()+'! Letra '+r.letra+' valendo já já...';
 clearInterval(tick);tick=setInterval(()=>acompanharRodada((estado||{}).rodada||r),250);acompanharRodada(r)}
 function minhasRespostas(){let resp={};document.querySelectorAll('#cats input').forEach(i=>resp[i.dataset.cat]=i.value.trim());return resp}
@@ -77,14 +77,19 @@ async function enviarRespostas(r){if(enviadoVista===r.id||participeiVista!==r.id
 let resp={};resp[pid]={nome:meuNome(),cats:minhasRespostas(),ts:Date.now()};
 try{await atualizar({rodada:Object.assign({},r,{respostas:resp})})}catch(e){}}
 function pontuarRodada(r){return analisarRodada(r).ganhos}
-function mostrarResultado(r,ganhos){if(resultadoVista===r.id)return;resultadoVista=r.id;let resp=r.respostas||{};let an=analisarRodada(r);let det=an.det;let ids=Object.keys(resp).sort((a,b)=>(ganhos[b]||0)-(ganhos[a]||0));
-if(!ids.length){$('resultado').innerHTML='<h3 style=color:#f5c542>Resultado da rodada</h3><p>Ninguém respondeu.</p>';return}
-let nomesVenc=an.vencedores.map(id=>esc(resp[id].nome)).join(' e ');
-let h='<h3 style=color:#f5c542>Resultado — letra '+esc(r.letra)+'</h3>';
+function mostrarResultado(r,ganhos){let resp=r.respostas||{};let chave=r.id+':'+Object.keys(resp).length+':'+Object.keys(resp).sort().join(',');
+if(resultadoVista===chave)return;resultadoVista=chave;let an=analisarRodada(r);let det=an.det;
+let jog=(estado||{}).jogadores||{};let todos=new Set([...Object.keys(resp),...presentes(estado||{})]);
+let ids=[...todos].sort((a,b)=>(ganhos[b]||0)-(ganhos[a]||0));
+let nomeDe=id=>(resp[id]&&resp[id].nome)||(jog[id]&&jog[id].nome)||'Jogador';
+let nomesVenc=an.vencedores.map(id=>esc(nomeDe(id))).join(' e ');
+let h='<h3 style=color:#f5c542>📋 Resultado para todo o grupo — letra '+esc(r.letra)+'</h3>';
 h+=an.vencedores.length?'<p style="font-size:22px">🏆 <b>'+nomesVenc+'</b> '+(an.vencedores.length>1?'empataram':'ganhou')+' a rodada com <b>'+an.maior+'</b> pontos!</p>':'<p>Ninguém fez ponto válido.</p>';
-h+='<table><tr><th>Jogador</th>'+CATS.map(c=>'<th>'+c+'</th>').join('')+'<th>Total</th></tr>';
-ids.forEach(id=>{h+='<tr><td><b>'+esc(resp[id].nome)+'</b>'+(an.vencedores.includes(id)?' 🏆':'')+'</td>'+CATS.map(c=>{let a=an.val[id][c];return '<td>'+(a.ok?'✅':'❌')+' '+esc(resp[id].cats[c]||'—')+'<br><b>+'+((det[id]||{})[c]||0)+'</b>'+(a.ok?'':'<br><small>'+a.motivo+'</small>')+'</td>'}).join('')+'<td><b>'+(ganhos[id]||0)+'</b></td></tr>'});
-$('resultado').innerHTML=h+'</table>'}
+h+='<table><tr><th>Jogador</th>'+CATS.map(c=>'<th>'+c+'</th>').join('')+'<th>Total da rodada</th></tr>';
+ids.forEach(id=>{h+='<tr><td><b>'+esc(nomeDe(id))+'</b>'+(an.vencedores.includes(id)?' 🏆':'')+'</td>'+CATS.map(c=>{
+let palavra=resp[id]&&resp[id].cats?resp[id].cats[c]:'';let a=(an.val[id]&&an.val[id][c])||{ok:false,motivo:resp[id]?'vazio':'não respondeu'};
+return '<td>'+(a.ok?'✅ certo':'❌ errado')+'<br><b>'+esc(palavra||'—')+'</b><br><b>+'+((det[id]||{})[c]||0)+' pontos</b>'+(a.ok?'<br><small>válida'+(((det[id]||{})[c]===5)?' repetida':'')+'</small>':'<br><small>motivo: '+a.motivo+'</small>')+'</td>'}).join('')+'<td><b>'+(ganhos[id]||0)+'</b></td></tr>'});
+$('resultado').innerHTML=h+'</table>';$('resultado').scrollIntoView({behavior:'smooth',block:'start'})}
 function letraDeterministica(seed){let letras='ABCDEFGHILMNOPRSTUV';let h=0;for(let i=0;i<seed.length;i++)h=(h*31+seed.charCodeAt(i))>>>0;return letras[h%letras.length]}
 function agendarProxima(r,prefixo){clearTimeout(proximaTimer);let souResponsavel=!sala||(r.parouPor&&r.parouPor.id===pid)||r.criador===pid;let espera=souResponsavel?10000:16000;let fim=Date.now()+espera;
 let conta=setInterval(()=>{if(!estado||!estado.rodada||estado.rodada.id!==r.id){clearInterval(conta);return}let resta=Math.max(0,Math.ceil((fim-Date.now())/1000));$('status').innerHTML=(prefixo||'✋ Rodada encerrada!')+' Próxima rodada automática em <b>'+resta+'</b> segundos...';if(resta<=0)clearInterval(conta)},500);
