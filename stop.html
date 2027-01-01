@@ -11,6 +11,29 @@
 </main><script>
 const CATS=['Nome','Cidade','Animal','Comida','Objeto','Profissão'];
 const SLUG={'claudinho':'claudinho','julio':'julio','felipe':'felipe','jonathan':'jonathan','david':'david','mayara':'mayara','mikael':'mikael','mikaelly':'mikaelly','sonia':'sonia','cesar':'cesar'};
+
+const DIC={
+'Nome':'ana alice amanda andre antonio arthur aline adriana alexandre beatriz bruno bianca bernardo barbara breno caio carlos camila claudinho cesar carla cristina daniel david diego debora daniela eduardo elisa elias emerson erica fabio felipe fernanda fernando francisco gabriel gabriela guilherme gustavo giovana heitor helena hugo henrique isabela igor ivan ivone jonathan joao jose julio julia juliana jessica jaqueline larissa lucas luiza leandro leticia luciana maria mikael mikaelly mayara marcos mariana miguel marcelo monica nicolas natalia nelson natan otavio olivia osvaldo paulo pedro patricia priscila paula rafael renata rodrigo roberto raquel sonia samuel silvia sergio sandra tiago tatiana thiago tania vinicius vanessa vitor valeria victor',
+'Cidade':'aracaju anapolis aparecida aracatuba belem belo horizonte brasilia bauru barueri campinas curitiba cuiaba campo grande caieiras cajamar contagem diadema duque de caxias dourados fortaleza francisco morato franco da rocha feira de santana goiania guarulhos guarujá hortolandia indaiatuba itapevi itaquaquecetuba jundiai joao pessoa joinville jaragua do sul londrina limeira luis eduardo maceio manaus maua mogi das cruzes natal niteroi nova iguacu osasco olinda ourinhos porto alegre porto velho piracicaba praia grande recife rio de janeiro ribeirao preto rio branco salvador santos sao paulo sao jose sorocaba suzano teresina taubate taboao da serra uberlandia uberaba varzea paulista vitoria varginha',
+'Animal':'abelha anta arara atum alce avestruz baleia borboleta burro boi besouro cachorro cavalo cobra coelho coruja camelo canguru capivara dinossauro dragao elefante esquilo ema egua foca formiga falcao girafa gato galinha golfinho gaviao hipopotamo hiena hamster iguana impala jacare jaguatirica jumento javali lagarto leao lobo lontra lhama macaco morcego mosquito minhoca mula onca ovelha ornitorrinco ostra pato peixe pinguim papagaio porco preguiça perereca raposa rato rinoceronte rena sapo serpente sardinha siri tigre tartaruga tubarao touro tatu urso urubu veado vaca vespa vicunha',
+'Comida':'arroz acaraje abacaxi abobora alface amendoim banana bolo brigadeiro batata baiao bacon cenoura carne cuscuz chocolate coxinha canjica doce de leite damasco empada espaguete ervilha farofa feijao frango feijoada fruta goiaba granola gelatina hamburguer homus iogurte inhame jabuticaba jilo jerimum lasanha laranja lentilha limao macarrao melancia manga mandioca morango milho ovo omelete orégano pizza picanha pipoca pastel pao pudim queijo quiabo quibe risoto rapadura roma salada sopa sushi sardinha tapioca tomate tangerina torresmo uva vatapa vinagrete',
+'Objeto':'anel alicate armario agenda bola bicicleta bolsa boneca balde cadeira cama caneta celular chave copo computador chinelo dado dardo domino escova espelho escada envelope faca fogao ferro flauta garfo garrafa guarda-chuva guitarra haltere harmonica isqueiro ima jarra janela jornal lampada livro lapis liquidificador mesa mochila martelo microfone navaja notebook navio oculos orelha panela porta prato piano pote quadro quebra-cabeca relogio radio rede regua sofa sapato sacola sombrinha tesoura televisao telefone toalha tapete urna vaso violao vassoura ventilador',
+'Profissão':'advogado ator arquiteto agricultor atendente bombeiro barbeiro bibliotecario biologo cantor carpinteiro cozinheiro contador cabelereiro corretor dentista designer diarista entregador eletricista engenheiro enfermeiro encanador farmacêutico fotografo ferreiro frentista guarda garcom gari historiador ilustrador jornalista juiz jardineiro locutor lavrador livreiro medico motorista mecanico manicure marceneiro nutricionista operador ourives policial professor pedreiro padeiro pintor porteiro recepcionista repórter radialista soldador serralheiro sapateiro secretario tecnico tradutor taxista terapeuta uber vendedor vigilante veterinario vidraceiro zelador'
+};
+function chaveValida(v){return v.replace(/s$/,'')}
+function palavraValida(cat,bruto,letra){let v=norm(bruto);if(!v)return{ok:false,motivo:'vazio'};
+if(v[0]!==norm(letra))return{ok:false,motivo:'letra errada'};
+if(v.length<3||!/^[a-z]+( [a-z]+)*$/.test(v)||!/[aeiou]/.test(v)||/(.)\1\1/.test(v))return{ok:false,motivo:'não vale'};
+let lista=(DIC[cat]||'').split(' ');let normLista=lista.map(x=>norm(x));
+let ok=normLista.includes(v)||normLista.includes(chaveValida(v))||normLista.some(x=>x.split(' ')[0]===v);
+return{ok:ok,motivo:ok?'válida':'não conhecida'}}
+function analisarRodada(r){let resp=r.respostas||{};let ganhos={},det={},val={};
+CATS.forEach(c=>{let contagem={};Object.keys(resp).forEach(id=>{let bruto=(resp[id].cats||{})[c];let a=palavraValida(c,bruto,r.letra);val[id]=val[id]||{};val[id][c]=a;let v=norm(bruto);if(a.ok)contagem[v]=(contagem[v]||0)+1});
+Object.keys(resp).forEach(id=>{let v=norm((resp[id].cats||{})[c]);let a=val[id][c];let p=!a.ok?0:(contagem[v]>1?5:10);det[id]=det[id]||{};det[id][c]=p;ganhos[id]=(ganhos[id]||0)+p})});
+let ids=Object.keys(resp);let maior=ids.length?Math.max(...ids.map(id=>ganhos[id]||0)):0;
+let vencedores=maior>0?ids.filter(id=>(ganhos[id]||0)===maior):[];
+return{ganhos:ganhos,det:det,val:val,vencedores:vencedores,maior:maior}}
+
 const $=id=>document.getElementById(id);
 let pid=localStorage.getItem('mk-jogos-pid');if(!pid){pid='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('mk-jogos-pid',pid)}
 $('nome').value=localStorage.getItem('mk-jogos-nome')||'';
@@ -53,31 +76,31 @@ function minhasRespostas(){let resp={};document.querySelectorAll('#cats input').
 async function enviarRespostas(r){if(enviadoVista===r.id||participeiVista!==r.id)return;enviadoVista=r.id;
 let resp={};resp[pid]={nome:meuNome(),cats:minhasRespostas(),ts:Date.now()};
 try{await atualizar({rodada:Object.assign({},r,{respostas:resp})})}catch(e){}}
-function pontuarRodada(r){let resp=r.respostas||{};let ganhos={};
-CATS.forEach(c=>{let contagem={};Object.keys(resp).forEach(id=>{let v=norm(resp[id].cats[c]);if(v&&v[0]===norm(r.letra))contagem[v]=(contagem[v]||0)+1});
-Object.keys(resp).forEach(id=>{let v=norm(resp[id].cats[c]);let p=(!v||v[0]!==norm(r.letra))?0:(contagem[v]>1?5:10);ganhos[id]=(ganhos[id]||0)+p})});
-return ganhos}
-function detalheRodada(r){let resp=r.respostas||{};let det={};CATS.forEach(c=>{let contagem={};Object.keys(resp).forEach(id=>{let v=norm(resp[id].cats[c]);if(v&&v[0]===norm(r.letra))contagem[v]=(contagem[v]||0)+1});Object.keys(resp).forEach(id=>{let v=norm(resp[id].cats[c]);det[id]=det[id]||{};det[id][c]=(!v||v[0]!==norm(r.letra))?0:(contagem[v]>1?5:10)})});return det}
-function mostrarResultado(r,ganhos){if(resultadoVista===r.id)return;resultadoVista=r.id;let resp=r.respostas||{};let det=detalheRodada(r);let ids=Object.keys(resp).sort((a,b)=>(ganhos[b]||0)-(ganhos[a]||0));
+function pontuarRodada(r){return analisarRodada(r).ganhos}
+function mostrarResultado(r,ganhos){if(resultadoVista===r.id)return;resultadoVista=r.id;let resp=r.respostas||{};let an=analisarRodada(r);let det=an.det;let ids=Object.keys(resp).sort((a,b)=>(ganhos[b]||0)-(ganhos[a]||0));
 if(!ids.length){$('resultado').innerHTML='<h3 style=color:#f5c542>Resultado da rodada</h3><p>Ninguém respondeu.</p>';return}
-let h='<h3 style=color:#f5c542>Resultado — letra '+esc(r.letra)+'</h3><table><tr><th>Jogador</th>'+CATS.map(c=>'<th>'+c+'</th>').join('')+'<th>Total</th></tr>';
-ids.forEach(id=>{h+='<tr><td><b>'+esc(resp[id].nome)+'</b></td>'+CATS.map(c=>'<td>'+esc(resp[id].cats[c]||'—')+'<br><b>+'+((det[id]||{})[c]||0)+'</b></td>').join('')+'<td><b>'+(ganhos[id]||0)+'</b></td></tr>'});
+let nomesVenc=an.vencedores.map(id=>esc(resp[id].nome)).join(' e ');
+let h='<h3 style=color:#f5c542>Resultado — letra '+esc(r.letra)+'</h3>';
+h+=an.vencedores.length?'<p style="font-size:22px">🏆 <b>'+nomesVenc+'</b> '+(an.vencedores.length>1?'empataram':'ganhou')+' a rodada com <b>'+an.maior+'</b> pontos!</p>':'<p>Ninguém fez ponto válido.</p>';
+h+='<table><tr><th>Jogador</th>'+CATS.map(c=>'<th>'+c+'</th>').join('')+'<th>Total</th></tr>';
+ids.forEach(id=>{h+='<tr><td><b>'+esc(resp[id].nome)+'</b>'+(an.vencedores.includes(id)?' 🏆':'')+'</td>'+CATS.map(c=>{let a=an.val[id][c];return '<td>'+(a.ok?'✅':'❌')+' '+esc(resp[id].cats[c]||'—')+'<br><b>+'+((det[id]||{})[c]||0)+'</b>'+(a.ok?'':'<br><small>'+a.motivo+'</small>')+'</td>'}).join('')+'<td><b>'+(ganhos[id]||0)+'</b></td></tr>'});
 $('resultado').innerHTML=h+'</table>'}
 function letraDeterministica(seed){let letras='ABCDEFGHILMNOPRSTUV';let h=0;for(let i=0;i<seed.length;i++)h=(h*31+seed.charCodeAt(i))>>>0;return letras[h%letras.length]}
-function agendarProxima(r){clearTimeout(proximaTimer);let souResponsavel=!sala||(r.parouPor&&r.parouPor.id===pid)||r.criador===pid;let espera=souResponsavel?10000:16000;let fim=Date.now()+espera;
-let conta=setInterval(()=>{if(!estado||!estado.rodada||estado.rodada.id!==r.id){clearInterval(conta);return}let resta=Math.max(0,Math.ceil((fim-Date.now())/1000));$('status').innerHTML='✋ Rodada encerrada! Próxima rodada automática em <b>'+resta+'</b> segundos...';if(resta<=0)clearInterval(conta)},500);
+function agendarProxima(r,prefixo){clearTimeout(proximaTimer);let souResponsavel=!sala||(r.parouPor&&r.parouPor.id===pid)||r.criador===pid;let espera=souResponsavel?10000:16000;let fim=Date.now()+espera;
+let conta=setInterval(()=>{if(!estado||!estado.rodada||estado.rodada.id!==r.id){clearInterval(conta);return}let resta=Math.max(0,Math.ceil((fim-Date.now())/1000));$('status').innerHTML=(prefixo||'✋ Rodada encerrada!')+' Próxima rodada automática em <b>'+resta+'</b> segundos...';if(resta<=0)clearInterval(conta)},500);
 proximaTimer=setTimeout(()=>{if(estado&&estado.rodada&&estado.rodada.id===r.id)iniciar(letraDeterministica(r.id+'prox'),r.id+'-prox')},espera)}
 async function fecharRodada(r){if(encerreiVista===r.id)return;encerreiVista=r.id;clearInterval(tick);
 campos('encerrada');$('parar').disabled=true;$('iniciar').style.display='none';$('tempo').textContent='0';
 await enviarRespostas(r);
 setTimeout(async()=>{try{let atual=await lerEstado();if(!atual||!atual.rodada||atual.rodada.id!==r.id)return;
 let ganhos=pontuarRodada(atual.rodada);let resp=atual.rodada.respostas||{};
-let linhas=Object.keys(resp).map(id=>esc(resp[id].nome)+' fez <b>'+(ganhos[id]||0)+'</b> pontos').join(' · ');
-mostrarResultado(atual.rodada,ganhos);$('status').innerHTML='✋ STOP! Letra '+atual.rodada.letra+'. '+(linhas||'Ninguém respondeu.');agendarProxima(atual.rodada);
-let meu=ganhos[pid]||0;falar(meuNome(),meu>=40);
+let an=analisarRodada(atual.rodada);let nomesVenc=an.vencedores.map(id=>esc(resp[id].nome)).join(' e ');
+let textoVenc=an.vencedores.length?'🏆 '+nomesVenc+' '+(an.vencedores.length>1?'empataram':'ganhou')+' com <b>'+an.maior+'</b> pontos!':'Ninguém fez ponto válido.';
+mostrarResultado(atual.rodada,ganhos);$('status').innerHTML='✋ STOP! Letra '+atual.rodada.letra+'. '+textoVenc;agendarProxima(atual.rodada,textoVenc);
+if(an.vencedores.length)falar(resp[an.vencedores[0]].nome,true);else falar(meuNome(),false);
 if(!atual.rodada.pontuado){let pts=Object.assign({},atual.pontos||{});Object.keys(ganhos).forEach(id=>pts[id]=(pts[id]||0)+ganhos[id]);
 await atualizar({pontos:pts,rodada:Object.assign({},atual.rodada,{pontuado:true})})}
-}catch(e){let ganhos=pontuarRodada(r);mostrarResultado(r,ganhos);agendarProxima(r)}},2500)}
+}catch(e){let ganhos=pontuarRodada(r);mostrarResultado(r,ganhos);let an=analisarRodada(r);agendarProxima(r,an.vencedores.length?'🏆 '+(r.respostas[an.vencedores[0]]||{}).nome+' ganhou!':'')}},2500)}
 function acompanharRodada(r){if(!r||r.id!==rodadaVista)return;
 let agora=Date.now();
 if(!r.parouPor&&agora<r.iniciaEm){$('tempo').textContent=Math.ceil((r.iniciaEm-agora)/1000);return}
