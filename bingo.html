@@ -1185,8 +1185,7 @@ function _bingoCandidatos(){
   try{add(new URLSearchParams(location.search).get("servidor"))}catch(e){}
   try{add(localStorage.getItem("bingo.servidor"))}catch(e){}
   try{var c=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}");add(c.url)}catch(e){}
-  add("https://casa.mkaudiovisualoficial.com.br");
-  add("https://sort-time-sci-foster.trycloudflare.com");
+  add("https://servidor.mkaudiovisualoficial.com.br");
   if(location.protocol==="http:")add("http://127.0.0.1:8787");
   return lista;
 }
@@ -3541,7 +3540,7 @@ async function ciclo(){
   try{
     /* v22: trava vem do Servidor MK local; bingo abre sem login. */
     var bases=[];try{var _srv=localStorage.getItem("bingo.servidor");if(_srv)bases.push(_srv)}catch(e){}
-    bases.push("https://casa.mkaudiovisualoficial.com.br","https://sort-time-sci-foster.trycloudflare.com");
+    bases.push("https://servidor.mkaudiovisualoficial.com.br");
     var travado=null;
     for(var _b of bases){
       try{
