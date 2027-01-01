@@ -1,0 +1,29 @@
+name: Publicar MK Jogos v22
+
+on:
+  push:
+    paths:
+      - ".github/workflows/publicar-v22.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Descompactar v22 na raiz
+        run: |
+          unzip -o mk-jogos-v22.zip
+          rm mk-jogos-v22.zip
+          grep -q "v22" index.html
+      - name: Publicar na main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publicar MK Jogos v22"
+          git push origin main
