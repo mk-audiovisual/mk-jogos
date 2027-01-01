@@ -1,8 +1,9 @@
 <!doctype html><html lang=pt-BR><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Batalha de Música MK</title><style>*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif}main{max-width:760px;margin:auto;padding:20px}h1{color:#f5c542;text-align:center}.card{background:#141005;border:2px solid #f5c542;border-radius:22px;padding:20px;margin:16px 0}button{background:#f5c542;border:0;border-radius:999px;padding:14px 20px;font-weight:900;font-size:17px;margin:5px;cursor:pointer}button.alt{background:#222;color:#f5c542;border:1px solid #f5c542}button:disabled{opacity:.45}.opt{display:block;width:100%;text-align:left;background:#222;color:#fff;border:1px solid #f5c542}.opt.certa{background:#14532d}.opt.errada{background:#7f1d1d}select,input{font-size:18px;padding:12px;border-radius:12px;width:100%;margin:5px 0}.placar{font-size:18px;line-height:1.7}.galera{display:flex;flex-wrap:wrap;gap:7px}.galera span{border:1px solid #f5c542;color:#f5c542;border-radius:999px;padding:7px 12px;font-weight:700}a{color:#f5c542}#status{font-size:19px;line-height:1.5}</style></head><body><main>
 <a href=index.html>← MK Jogos</a><h1>🎵 Batalha de Música</h1>
-<div class=card><b>Seu nome</b><input id=nome placeholder='Digite seu nome' autocomplete=name maxlength=30>
+<div id=barraSala style='display:none;align-items:center;gap:10px;justify-content:space-between;background:#141005;border:2px solid #f5c542;border-radius:999px;padding:8px 8px 8px 18px;margin:16px 0'><b id=barraSalaNome>Sala</b><button id=mostrarSala style='margin:0'>👁 Mostrar sala</button></div>
+<div class=card id=painelSala><b>Seu nome</b><input id=nome placeholder='Digite seu nome' autocomplete=name maxlength=30>
 <b>Sala online — todo mundo junto</b><p id=salaInfo>Digite seu nome, crie uma sala ou entre pelo código/link. Todo mundo escuta a mesma música e responde do seu celular.</p>
-<button id=criarSala>Criar sala</button><input id=codigoSala placeholder='Código da sala' style='text-transform:uppercase'><button class=alt id=entrarSala>Entrar na sala</button><button class=alt id=copiarLink>Copiar link da sala</button>
+<button id=criarSala>Criar sala</button><input id=codigoSala placeholder='Nome da sala (ex.: 1, 2, FAMILIA)' maxlength=20 style='text-transform:uppercase'><button class=alt id=entrarSala>Entrar na sala</button><button class=alt id=copiarLink>Copiar link da sala</button><button class=alt id=excluirSala style='color:#ff8fab;border-color:#ef476f'>🗑 Excluir sala</button><button class=alt id=minimizarSala>➖ Minimizar sala</button>
 <h3 style='color:#f5c542'>Na sala</h3><div class=galera id=galera></div></div>
 <div class=card><label>Gênero <select id=genero><option value=todos>Todos</option><option>Sertanejo</option><option>Pagode</option><option>Axé</option><option>Swingueira</option></select></label>
 <button id=iniciar>▶ Iniciar — liberar para todo mundo</button><button id=play disabled>🔊 Play — tocar para todo mundo</button>
@@ -64,8 +65,8 @@ estado=(r&&r.estado)||novo;versaoVista=r?r.versao||0:versaoVista;render();return
 async function garantirSala(){}
 async function presenca(){let n=meuNome();if(!sala||!n)return;estado=estado||{jogadores:{},pontos:{}};estado.jogadores=estado.jogadores||{};estado.jogadores[pid]={nome:n,ts:Date.now()};render();
 try{await pedidoJogos('/api/jogos/presenca',{method:'POST',body:JSON.stringify({codigo:sala,pid:pid,nome:n})});
-$('salaInfo').textContent='Sala '+sala+' online. Manda o link pra galera entrar!';poll()}
-catch(e){$('salaInfo').textContent='Sala '+sala+' sem servidor agora — você já está na sala neste aparelho, sincroniza quando voltar.'}}
+$('salaInfo').textContent='Sala '+(salaNome||sala)+' online. Manda o link pra galera entrar!';poll()}
+catch(e){$('salaInfo').textContent='Sala '+(salaNome||sala)+' sem servidor agora — você já está na sala neste aparelho, sincroniza quando voltar.'}}
 function esc(s){return String(s||'').replace(/[<>&]/g,'')}
 function render(){let e=estado||{};let jog=e.jogadores||{};let agora=Date.now();let nomes=Object.keys(jog).filter(id=>agora-(jog[id].ts||0)<90000);
 $('galera').innerHTML=nomes.length?nomes.map(id=>'<span>'+esc(jog[id].nome)+'</span>').join(''):'<span>ninguém ainda</span>';
@@ -138,13 +139,38 @@ let erradas=embaralha(MUSICAS.map((x,i)=>i).filter(i=>i!==idx&&MUSICAS[i][0]===m
 let rodada={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),musica:idx,previewUrl:t.previewUrl,previews:previews,opcoes:ordem.map(i=>MUSICAS[i][2]),certa:ordem.indexOf(idx),fase:'liberada',posicaoBase:0,criador:pid,respostas:{},eliminados:{},ultimo:null,vencedor:null};
 await atualizar({rodada:rodada});$('status').textContent='✅ Rodada liberada! Aperta 🔊 Play para tocar para todo mundo.'}catch(e){$('status').textContent='Sem internet ou servidor fora agora. Confira a conexão e aperte Iniciar de novo.'}
 $('iniciar').disabled=false}
-async function poll(){if(!sala)return;try{let e=await lerEstado();if(e){estado=e;render();$('salaInfo').textContent='Sala '+sala+' online. Manda o link pra galera entrar!'}else{await garantirSala();await presenca()}}catch(err){$('salaInfo').textContent='Sala '+sala+' sem servidor agora — você já está na sala neste aparelho, sincroniza quando voltar.'}}
-function ligarSala(codigo){sala=codigo.toUpperCase();history.replaceState(null,'','?sala='+sala);$('codigoSala').value=sala;$('salaInfo').textContent='Sala '+sala+' — entrando...';presenca();poll()}
+async function poll(){if(!sala)return;try{let e=await lerEstado();if(e&&e.excluida){sairSalaLocal('Sala '+(salaNome||sala)+' foi excluída. Crie uma sala nova com o nome que quiser.');return}if(e){estado=e;render();$('salaInfo').textContent='Sala '+(salaNome||sala)+' online. Manda o link pra galera entrar!'}else{await garantirSala();await presenca()}}catch(err){$('salaInfo').textContent='Sala '+(salaNome||sala)+' sem servidor agora — você já está na sala neste aparelho, sincroniza quando voltar.'}}
+let salaNome='';
+function normSala(v){return String(v||'').trim().toUpperCase().replace(/\s+/g,'-').replace(/[^A-Z0-9À-ÖØ-Þ-]/g,'').slice(0,20)}
+async function lerCodigo(cod){return pedidoJogos('/api/jogos/sala?codigo='+encodeURIComponent(cod))}
+async function gravarCodigo(cod,est){return pedidoJogos('/api/jogos/sala',{method:'POST',body:JSON.stringify({codigo:cod,estado:est})})}
+function salaAtiva16(e){if(!e||e.excluida)return false;let jog=e.jogadores||{};return Object.keys(jog).some(id=>Date.now()-(jog[id].ts||0)<120000)}
+function minimizarSala16(){if(!sala)return;$('painelSala').style.display='none';$('barraSala').style.display='flex';$('barraSalaNome').textContent='Sala '+(salaNome||sala)}
+function mostrarSala16(){$('painelSala').style.display='';$('barraSala').style.display='none'}
+function sairSalaLocal(msg){sala='';salaNome='';estado=null;history.replaceState(null,'',location.pathname);$('codigoSala').value='';mostrarSala16();$('salaInfo').textContent=msg;$('galera').innerHTML='<span>ninguém ainda</span>';$('placar').textContent='Entre na sala para pontuar.';['opts','cats','resultado'].forEach(id=>{let e=$(id);if(e)e.innerHTML=''})}
+async function criarSalaNome16(nome){let reg=await lerCodigo('MUSICA-REG-'+nome);let atual=reg&&reg.estado&&reg.estado.codigoAtual;
+if(atual){let r=await lerCodigo(atual);if(r&&salaAtiva16(r.estado))return null}
+let direto=await lerCodigo('MUSICA-'+nome);if(direto&&salaAtiva16(direto.estado))return null;
+let cod='MUSICA-'+nome+'-G'+Date.now().toString(36).toUpperCase();
+await gravarCodigo(cod,{jogadores:{},pontos:{},criadaEm:Date.now(),nomeSala:nome});
+await gravarCodigo('MUSICA-REG-'+nome,{codigoAtual:cod,nomeSala:nome});return cod}
+async function entrarSalaNome16(nome){nome=normSala(nome);if(!nome)return;
+if(nome.indexOf('MUSICA-')===0){ligarSala(nome,nome);return}
+let cod='MUSICA-'+nome;try{let reg=await lerCodigo('MUSICA-REG-'+nome);if(reg&&reg.estado&&reg.estado.codigoAtual)cod=reg.estado.codigoAtual}catch(e){}
+ligarSala(cod,nome)}
+function ligarSala(codigo,nome){sala=codigo.toUpperCase();salaNome=nome||codigo;history.replaceState(null,'','?sala='+(salaNome||sala));$('codigoSala').value=salaNome;minimizarSala16();$('salaInfo').textContent='Sala '+(salaNome||sala)+' — entrando...';presenca();poll()}
 $('criarSala').onclick=async()=>{if(!meuNome()){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}
-let codigo='MUSICA-'+Math.random().toString(36).slice(2,6).toUpperCase();
-ligarSala(codigo)};
+let nome=normSala($('codigoSala').value);if(!nome){$('salaInfo').textContent='Digite o nome da sala que você quer criar (ex.: 1, 2, FAMILIA).';$('codigoSala').focus();return}
+$('salaInfo').textContent='Criando sala '+nome+'...';
+try{let cod=await criarSalaNome16(nome);if(!cod){$('salaInfo').textContent='Sala '+nome+' já existe e está ativa. Entre nela ou crie outro nome.';return}ligarSala(cod,nome)}
+catch(e){$('salaInfo').textContent='Sem servidor agora — não deu para criar a sala '+nome+'. Tente de novo.'}};
 $('entrarSala').onclick=()=>{if(!meuNome()){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}let c=$('codigoSala').value.trim();if(c)ligarSala(c)};
-$('copiarLink').onclick=()=>{if(!sala){$('salaInfo').textContent='Crie ou entre numa sala primeiro.';return}let link=location.origin+location.pathname+'?sala='+sala;if(navigator.clipboard)navigator.clipboard.writeText(link);$('salaInfo').textContent='Link copiado: '+link};
+$('excluirSala').onclick=async()=>{if(!sala){$('salaInfo').textContent='Entre numa sala primeiro para excluir.';return}
+if(!confirm('Excluir a sala '+(salaNome||sala)+'? Todo mundo sai e dá para criar uma nova com o mesmo nome.'))return;
+let cod=sala,nome=salaNome;try{await gravarCodigo(cod,{excluida:true,rodada:null});if(nome&&nome.indexOf('MUSICA-')!==0)await gravarCodigo('MUSICA-REG-'+nome,{codigoAtual:null,excluidaEm:Date.now()})}catch(e){}
+sairSalaLocal('Sala '+(nome||cod)+' excluída. Pode criar uma nova com o nome que quiser.')};
+$('minimizarSala').onclick=minimizarSala16;$('mostrarSala').onclick=mostrarSala16;
+$('copiarLink').onclick=()=>{if(!sala){$('salaInfo').textContent='Crie ou entre numa sala primeiro.';return}let link=location.origin+location.pathname+'?sala='+(salaNome||sala);if(navigator.clipboard)navigator.clipboard.writeText(link);$('salaInfo').textContent='Link copiado: '+link};
 $('play').onclick=async()=>{if(!meuNome()){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}
 if(!estado||!estado.rodada){$('status').textContent='Aperte Iniciar primeiro para liberar a rodada.';return}
 let r=estado.rodada;
@@ -161,5 +187,5 @@ else if(r.fase==='tocando'){tocarAgora(r).catch(()=>{})}};
 $('iniciar').onclick=()=>iniciar(false);
 $('nome').onchange=presenca;
 setInterval(poll,800);setInterval(presenca,20000);
-if(sala)ligarSala(sala);render();
+if(sala){let n16=sala;sala='';entrarSalaNome16(n16)}render();
 </script></body></html>

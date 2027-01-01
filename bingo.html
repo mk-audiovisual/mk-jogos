@@ -641,12 +641,14 @@ try{obs=new MutationObserver(function(){tentar()});
 
     <div class="joinForm" id="createGroupForm">
       <h3 style="text-align:center">🎱 Criar meu grupo de bingo</h3>
-      <p class="sub" style="text-align:center;margin:8px 0">Dê um nome pro seu grupo. O sistema gera o código, você passa o código pra turma e todo mundo entra e joga junto.</p>
+      <p class="sub" style="text-align:center;margin:8px 0">Dê um nome pro grupo e escolha o nome da sala (ex.: 1, 2, FAMILIA). Você passa esse nome pra turma e todo mundo entra e joga junto.</p>
       <label for="groupName">Nome do grupo</label>
       <input type="text" id="groupName" placeholder="Ex.: Claudinho" maxlength="30" autocomplete="off">
+      <label for="groupCodeCustom">Nome da sala</label>
+      <input type="text" id="groupCodeCustom" placeholder="Ex.: 1, 2, FAMILIA" maxlength="12" autocomplete="off" autocapitalize="characters">
       <div class="err" id="createGroupErr"></div>
       <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="gold" id="btnCreateGroup" type="button" style="flex:1">➕ Criar grupo e gerar código</button>
+        <button class="gold" id="btnCreateGroup" type="button" style="flex:1">➕ Criar sala</button>
         <button class="ghost" id="btnCreateGroupBack" type="button">Voltar</button>
       </div>
       <div style="margin-top:18px;border-top:1px solid rgba(212,175,55,.35);padding-top:14px">
@@ -715,6 +717,8 @@ try{obs=new MutationObserver(function(){tentar()});
       <button id="btnSwapRoom" class="ghost" title="Orador: gera um grupo novo. Jogador: troca de grupo mantendo a cartela">➕ Gerar novo grupo</button>
       <button id="switchRole" class="ghost">↔ Trocar papel</button>
       <button id="btnLeaveRoom" class="ghost" style="display:none">Sair do grupo</button>
+      <button id="btnMostrarSala" class="gold" style="display:none">👁 Mostrar sala</button>
+      <button id="btnExcluirSala" class="ghost" style="display:none;color:#ff8fab">🗑 Excluir sala</button>
     </div>
   </header>
 
@@ -745,8 +749,9 @@ try{obs=new MutationObserver(function(){tentar()});
         <button class="gold" id="btnNewGroup" type="button" style="width:100%">➕ Criar outro grupo</button>
         <button class="gold" id="btnResetRoom" type="button" style="margin-top:8px;width:100%">↻ Resetar jogo pra todo mundo</button>
         <div class="sub" style="margin-top:6px;font-size:12px">Resetar mantém o grupo, o código, os jogadores e as cartelas: só zera bolas, marcações, pontos da rodada e o pódio, e começa de novo sem ninguém sair.</div>
-        <button class="ghost" id="btnEndClean" type="button" style="margin-top:8px;width:100%;border-color:rgba(239,71,111,.6);color:#ff8fab">🏁 Encerrar jogo e limpar</button>
-        <div class="sub" style="margin-top:6px;font-size:12px">Encerrar apaga esta sala, jogadores, bolas e reações do servidor, pra não ocupar espaço.</div>
+        <button class="ghost" id="btnMinimizarSala" type="button" style="margin-top:8px;width:100%">➖ Minimizar sala</button>
+        <button class="ghost" id="btnEndClean" type="button" style="margin-top:8px;width:100%;border-color:rgba(239,71,111,.6);color:#ff8fab">🗑 Excluir sala</button>
+        <div class="sub" style="margin-top:6px;font-size:12px">Excluir apaga esta sala, jogadores, bolas e reações do servidor. Depois dá para criar uma nova com o mesmo nome.</div>
       </div>
       <div style="margin-top:14px"><strong>Jogadores no grupo (<span id="playerCount">0</span>)</strong>
         <div class="playersList" id="playersList"><div class="sub">Ninguém entrou ainda. Passe o código da sala.</div></div>
@@ -1978,7 +1983,11 @@ function applyRole(){
   $('#controlsGlobo').style.display=isGlobo?'flex':'none';
   $('#panelGlobo').style.display=isGlobo?'flex':'none';
   $('#cardSelectorPanel').style.display=(isGlobo&&!inRoom)?'block':'none';
-  $('#roomPanel').style.display=inRoom?'block':'none';
+  if(inRoom&&state.room.id!==state._salaVista16){state._salaVista16=state.room.id;state.salaMinimizada16=true}
+  if(!inRoom){state._salaVista16='';state.salaMinimizada16=false}
+  $('#roomPanel').style.display=(inRoom&&!state.salaMinimizada16)?'block':'none';
+  var bMS=$('#btnMostrarSala');if(bMS)bMS.style.display=(inRoom&&state.salaMinimizada16)?'':'none';
+  var bES=$('#btnExcluirSala');if(bES)bES.style.display=inRoom?'':'none';
   var pp=$('#panelPremio');if(pp)pp.style.display=isGlobo?'flex':'none';
   var pf=$('#panelFalarTurma');if(pf)pf.style.display=isGlobo?'block':'none';
   try{mostrarPremio(localStorage.getItem('bingo.premio.'+(inRoom?state.room.id:'local'))||'')}catch(e){}
@@ -2671,6 +2680,19 @@ function flushPendingDraws(){
 }
 function createRoom(attempt){
   attempt=attempt||0;
+  var custom=(state.customRoomCode||'').toUpperCase();
+  if(custom){
+    return sbGet('bingo_rooms?id=eq.'+encodeURIComponent(custom)+'&select=id,status')
+      .then(function(rows){
+        if(rows&&rows.length&&rows[0].status!=='encerrado'){var e=new Error('duplicada');e.duplicada=true;throw e}
+        if(rows&&rows.length)return apagarSalaServidor(custom);
+      })
+      .then(function(){
+        var now=new Date().toISOString();
+        return sbPost('bingo_rooms',{id:custom,status:'aguardando',win_mode:state.winMode,speed:state.speed,created_by:(state.groupName||'orador'),created_at:now,updated_at:now});
+      })
+      .then(function(){return custom});
+  }
   var code=roomCodeGen();
   var now=new Date().toISOString();
   return sbPost('bingo_rooms',{id:code,status:'aguardando',win_mode:state.winMode,speed:state.speed,created_by:(state.groupName||'orador'),created_at:now,updated_at:now})
@@ -2700,7 +2722,9 @@ function enterAsOrador(forceNew){
   var goLocal=function(code){go(code,true)};
   var novaSala=function(){
     createRoom().then(function(code){go(code,false)})
-      .catch(function(){goLocal(roomCodeGen())});
+      .catch(function(e){
+        if(e&&e.duplicada){var err=$('#createGroupErr');if(err)err.textContent='Sala '+(state.customRoomCode||'')+' já existe e está ativa. Entre nela ou crie outro nome.';alert('Sala '+(state.customRoomCode||'')+' já existe e está ativa. Entre nela ou crie outro nome.');showRoleScreen();return}
+        goLocal(state.customRoomCode||roomCodeGen())});
   };
   if(savedRoom){
     sbGet('bingo_rooms?id=eq.'+encodeURIComponent(savedRoom)+'&select=id,status')
@@ -2767,14 +2791,21 @@ function gerarNovoGrupo(){
   if(nomeGrupo===null)return;
   nomeGrupo=nomeGrupo.trim();
   if(nomeGrupo.length<2){alert('Dê um nome pro grupo (ao menos 2 letras). Ex.: Claudinho');return;}
+  var nomeSala=prompt('Nome da sala (ex.: 1, 2, FAMILIA):','');
+  if(nomeSala===null)return;
+  nomeSala=nomeSala.trim().toUpperCase().replace(/\s+/g,'-').replace(/[^A-Z0-9À-ÖØ-Þ-]/g,'').slice(0,12);
+  if(!nomeSala){alert('Digite o nome da sala (ex.: 1, 2, FAMILIA).');return}
+  state.customRoomCode=nomeSala;
   state.groupName=nomeGrupo;try{localStorage.setItem('bingo.groupName',nomeGrupo)}catch(e){}
-  if(state.room&&state.role==='globo'&&!confirm('Criar o grupo "'+nomeGrupo+'"?\nUm código novo será gerado pra passar pra turma.'))return;
+  if(state.room&&state.role==='globo'&&!confirm('Criar a sala "'+nomeSala+'" do grupo "'+nomeGrupo+'"?'))return;
   gerandoGrupo=true;
   var botoes=[$('#btnSwapRoom'),$('#btnNewGroup')];
   botoes.forEach(function(b){if(b)b.disabled=true});
   createRoom().then(function(code){return{code:code,local:false}})
-    .catch(function(){return{code:roomCodeGen(),local:true}})
+    .catch(function(e){if(e&&e.duplicada){alert('Sala '+(state.customRoomCode||'')+' já existe e está ativa. Entre nela ou crie outro nome.');return null}return{code:state.customRoomCode||roomCodeGen(),local:true}})
+    .then(function(nova){if(!nova)return null;return nova})
     .then(function(nova){
+      if(!nova)return;
       stopPolling();pauseAuto();
       var marksBackup=cloneMarks();
       doReset(false);state.marks=marksBackup;
@@ -3051,18 +3082,18 @@ function limparSalasVelhas(horas,exceto){
 }
 /* Orador encerra o próprio jogo e limpa a sala do servidor. */
 function encerrarJogoLimpar(){
-  if(!state.room||state.role!=='globo')return;
+  if(!state.room)return;
   var code=state.room.id;
   if(!confirm('Encerrar o jogo e limpar o grupo '+code+'?\nA sala, os jogadores, as bolas e as reações serão apagados do servidor. Não dá pra desfazer.'))return;
   var btn=$('#btnEndClean');if(btn){btn.disabled=true;btn.textContent='Limpando...';}
   apagarSalaServidor(code).then(function(){
     saveGroups(loadGroups().filter(function(g){return g.code!==code}));
     try{localStorage.removeItem('bingo.premio.'+code);localStorage.removeItem('bingo.card.'+code);}catch(e){}
-    if(btn){btn.disabled=false;btn.textContent='🏁 Encerrar jogo e limpar';}
+    if(btn){btn.disabled=false;btn.textContent='🗑 Excluir sala';}
     leaveRoom({openJoin:false});
     avisoTroca('🏁 Jogo encerrado e grupo '+code+' apagado do servidor. Obrigado, turma!');
   }).catch(function(){
-    if(btn){btn.disabled=false;btn.textContent='🏁 Encerrar jogo e limpar';}
+    if(btn){btn.disabled=false;btn.textContent='🗑 Excluir sala';}
     alert('Não consegui apagar a sala agora (sem internet?). Tente de novo quando a conexão voltar.');
   });
 }
@@ -3294,6 +3325,9 @@ window.addEventListener('DOMContentLoaded',function(){
     var nome=($('#groupName').value||'').trim();
     var err=$('#createGroupErr');
     if(nome.length<2){err.textContent='Dê um nome pro grupo (ao menos 2 letras). Ex.: Claudinho';return;}
+    var salaNome=($('#groupCodeCustom').value||'').trim().toUpperCase().replace(/\s+/g,'-').replace(/[^A-Z0-9À-ÖØ-Þ-]/g,'').slice(0,12);
+    if(!salaNome){err.textContent='Digite o nome da sala que você quer criar (ex.: 1, 2, FAMILIA).';$('#groupCodeCustom').focus();return;}
+    state.customRoomCode=salaNome;
     err.textContent='';
     state.groupName=nome;try{localStorage.setItem('bingo.groupName',nome)}catch(e){}
     enterAsOrador(true);
@@ -3336,6 +3370,9 @@ window.addEventListener('DOMContentLoaded',function(){
   };
   $('#switchRole').onclick=function(){leaveRoom({openJoin:false})};
   $('#btnLeaveRoom').onclick=function(){leaveRoom({openJoin:false})}; /* sair: tela inicial limpa */
+  $('#btnMostrarSala').onclick=function(){state.salaMinimizada16=false;applyRole()};
+  $('#btnMinimizarSala').onclick=function(){state.salaMinimizada16=true;applyRole()};
+  $('#btnExcluirSala').onclick=function(){encerrarJogoLimpar()};
   $('#btnDraw').onclick=function(){if(!state.spinning)comContagem(drawNext)};
   $('#btnAuto').onclick=function(){if(state.autoAtivo)pauseAuto();else comContagem(startAuto)};
   $('#btnReset').onclick=pedirReset;
