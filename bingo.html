@@ -2552,7 +2552,7 @@ function startAuto(){
   if(state.role!=='globo')return;
   if(state.gameOver||state.aguardandoDecisao)return;
   if(state.autoAtivo)return;
-  state.autoAtivo=true;
+  state.autoAtivo=true;state._autoGen18=(state._autoGen18||0)+1;var gen18=state._autoGen18;
   $('#btnAuto').textContent='⏸ Pausar';renderTV();
   /* v22: o relogio conta a partir da QUEDA da bola. Se a fala (numero,
      boa, bingo) dura mais que a velocidade — turbo de 1s, por exemplo —
@@ -2569,6 +2569,7 @@ function startAuto(){
       renderTV();
     });
     caiuEm=Date.now();
+    setTimeout(function(){if(state.autoAtivo&&state._autoGen18===gen18&&state.autoTimer===null&&!state.gameOver&&!state.aguardandoDecisao)tick();},Math.max(9000,state.speed+7000)); /* v18 vigia: audio travado nao para automatico */
     if(!ok){
       /* bola anterior ainda esperando a voz ou jogo pausado: tenta de novo */
       if(state.autoAtivo&&!state.gameOver&&!state.aguardandoDecisao)state.autoTimer=setTimeout(tick,400);
