@@ -2857,6 +2857,12 @@ function assignCard(code,usedIds){
   }
   return candidates;
 }
+function _primeiroNome(n){return String(n||'').trim().toLowerCase().split(/\s+/)[0]||''}
+function _mesmoJogador(a,b){a=String(a||'').trim().toLowerCase();b=String(b||'').trim().toLowerCase();
+  return !!a&&!!b&&(a===b||_primeiroNome(a)===_primeiroNome(b))}
+function _fantasma(x){ /* sem sinal de vida ha +2min30: registro antigo, nao bloqueia */
+  var t=x&&x.updated_at?Date.parse(x.updated_at):0;
+  return !t||(Date.now()-t>150000)}
 function joinRoom(code,nome){
   code=normalizeRoomCode(code);
   nome=(nome||'').trim();
@@ -2879,20 +2885,25 @@ function joinRoom(code,nome){
       state.winMode=room.win_mode||'full';state.speed=room.speed||3500;
       var ms=$('#mode');if(ms)ms.value=state.winMode;
       var sp=$('#speed');if(sp)sp.value=String(state.speed);
-      return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=card_id,nome,marks');
+      return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=card_id,nome,marks,updated_at');
     })
     .then(function(players){
       /* v20: voltando com o mesmo nome, recupera a cartela que ja era
          dele neste grupo (mesmo se a escolhida na tela for outra). */
       var meuRegistro=(players||[]).filter(function(x){
-        return (x.nome||'').trim().toLowerCase()===nome.toLowerCase()})[0];
+        return _mesmoJogador(x.nome,nome)})[0];
       if(meuRegistro&&meuRegistro.card_id!==escolhida){
         escolhida=meuRegistro.card_id;setChosenCard(escolhida);
       }
       var existente=(players||[]).filter(function(x){return x.card_id===escolhida})[0];
       if(existente){
-        var mesmoNome=(existente.nome||'').trim().toLowerCase()===nome.toLowerCase();
-        if(!mesmoNome)throw new Error('cartela-ocupada:'+escolhida);
+        var mesmoNome=_mesmoJogador(existente.nome,nome);
+        if(!mesmoNome&&!_fantasma(existente))throw new Error('cartela-ocupada:'+escolhida);
+        if(!mesmoNome){ /* fantasma: assume a cartela limpa, sem marca antiga */
+          return sbPatch('bingo_players?id=eq.'+encodeURIComponent(code+':'+escolhida),
+            {nome:nome,marks:[],updated_at:new Date().toISOString()})
+            .then(function(){return escolhida});
+        }
         /* voltou com a mesma cartela no mesmo grupo: reaproveita o lugar
            e as marcacoes que estavam no servidor */
         var marksServidor=existente.marks||[];
@@ -2965,6 +2976,12 @@ function startPolling(){
   var tick=function(){
     if(!state.room||document.visibilityState==='hidden')return;
     if(state.roomLocal)trySyncLocalRoom();
+    if(state.role==='usuario'&&state.room&&state.userCardId&&
+       Date.now()-(state._presencaEm||0)>20000){
+      state._presencaEm=Date.now();
+      sbPatch('bingo_players?id=eq.'+encodeURIComponent(state.room.id+':'+state.userCardId),
+        {updated_at:new Date().toISOString()}).catch(function(){});
+    }
     flushPendingMarks();
     pollOnce().catch(function(){setNetUI(false)});
   };
@@ -3009,7 +3026,7 @@ function pollOnce(){
           bannerPodio('↻ Novo jogo! Você continua no grupo — troque a cartela se quiser, antes da primeira bola.');
         }
         state.suprimirVozReset=false;
-        return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=nome,card_id,marks');
+        return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=nome,card_id,marks,updated_at');
       }
       return sbGet('bingo_winners?room_id=eq.'+encodeURIComponent(code)+'&order=created_at.asc&select=nome,card_id,created_at')
         .then(function(winners){
@@ -3032,16 +3049,17 @@ function pollOnce(){
             setDrawEnabled();renderPodio();atualizarSuspense();
             checkWinners();
           }
-          return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=nome,card_id,marks');
+          return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=nome,card_id,marks,updated_at');
         })
         .catch(function(){
           /* tabela de vencedores indisponível: segue com jogadores */
-          return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=nome,card_id,marks');
+          return sbGet('bingo_players?room_id=eq.'+encodeURIComponent(code)+'&select=nome,card_id,marks,updated_at');
         });
     })
     .then(function(players){
       if(!players)return;
-      state.players=players||[];
+      state.players=(players||[]).filter(function(p){
+        return !_fantasma(p)||(state.role==='usuario'&&p.card_id===state.userCardId)});
       state.playerMarks={};state.playerNames={};
       state.players.forEach(function(p){
         state.playerMarks[p.card_id]=new Set(['FREE'].concat(p.marks||[]));
