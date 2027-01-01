@@ -631,7 +631,7 @@ try{obs=new MutationObserver(function(){tentar()});
       <div class="pickGrid" id="joinPickGrid" style="display:none;margin-top:10px"></div>
       <p class="sub" id="cardChoiceMsg" style="margin-top:8px;color:#a8f0d8"></p>
       <label for="roomCode">3) Código do grupo do bingo</label>
-      <input type="text" id="roomCode" placeholder="Ex.: BINGO-4821" maxlength="12" autocomplete="off" autocapitalize="characters">
+      <input type="text" id="roomCode" placeholder="Ex.: 0101, FAMILIA ou BINGO-4821" maxlength="12" autocomplete="off" autocapitalize="characters">
       <div class="err" id="joinErr"></div>
       <div style="display:flex;gap:8px;margin-top:10px">
         <button class="gold" id="btnJoin" style="flex:1">Entrar no grupo com minha cartela</button>
@@ -655,7 +655,7 @@ try{obs=new MutationObserver(function(){tentar()});
         <strong>↩ Já tem um grupo? Volte pra ele</strong>
         <p class="sub" style="margin:6px 0">Coloque o código do grupo que você já criou e entre de novo como orador — bolas, jogadores e pódio continuam lá. Não precisa criar outro grupo.</p>
         <label for="returnGroupCode">Código do seu grupo</label>
-        <input type="text" id="returnGroupCode" placeholder="Ex.: BINGO-4821" maxlength="12" autocomplete="off" autocapitalize="characters">
+        <input type="text" id="returnGroupCode" placeholder="Ex.: 0101, FAMILIA ou BINGO-4821" maxlength="12" autocomplete="off" autocapitalize="characters">
         <div class="err" id="returnGroupErr"></div>
         <button class="gold" id="btnReturnGroup" type="button" style="width:100%;margin-top:10px">↩ Voltar pro meu grupo como orador</button>
         <div id="meusGruposListOrador" style="margin-top:6px"></div>
@@ -2600,12 +2600,32 @@ function doReset(broadcast){
 
 /* ---------- Salas (Supabase) ---------- */
 function roomCodeGen(){return 'BINGO-'+(1000+Math.floor(Math.random()*9000))}
-/* Aceita 9873, bingo9873, BINGO 9873, bingo-9873 e BINGO-9873. */
+/* Sala personalizada vale EXATAMENTE como foi criada: 0101 continua
+   0101 (antes virava BINGO-0101 e o grupo nao era encontrado).
+   So BINGO9873/BINGO 9873 viram BINGO-9873. Sala antiga BINGO-9873
+   digitada so como 9873 e achada pelo buscarSala (reserva). */
 function normalizeRoomCode(code){
-  var c=(code||'').toString().toUpperCase().replace(/\s+/g,'');
-  if(/^\d{4}$/.test(c))return 'BINGO-'+c;
-  if(/^BINGO\d{4}$/.test(c))return 'BINGO-'+c.slice(5);
+  var c=(code||'').toString().trim().toUpperCase().replace(/\s+/g,'-');
+  if(/^BINGO-?\d{4}$/.test(c))return 'BINGO-'+c.replace('BINGO','').replace('-','');
   return c;
+}
+/* Procura a sala pelo nome exato; se nao achar e for 4 digitos (ou
+   BINGO-4digitos), tenta a outra forma — sala personalizada 0101 e
+   sala antiga BINGO-4821 entram do mesmo jeito. Devolve a linha
+   (com o id real) ou null. */
+function buscarSala(code,select){
+  code=normalizeRoomCode(code);
+  var candidatos=[code];
+  if(/^\d{4}$/.test(code))candidatos.push('BINGO-'+code);
+  else if(/^BINGO-\d{4}$/.test(code))candidatos.push(code.slice(6));
+  var i=0;
+  function tenta(){
+    if(i>=candidatos.length)return Promise.resolve(null);
+    var c=candidatos[i++];
+    return sbGet('bingo_rooms?id=eq.'+encodeURIComponent(c)+'&select='+(select||'id,status'))
+      .then(function(rows){return (rows&&rows.length)?rows[0]:tenta()});
+  }
+  return tenta();
 }
 /* Sala do orador ainda nao confirmada no banco (modo local): aviso na tela
    e tentativa automatica de criar/sincronizar (upsert do mesmo codigo)
@@ -2729,9 +2749,9 @@ function enterAsOrador(forceNew){
         goLocal(state.customRoomCode||roomCodeGen())});
   };
   if(savedRoom){
-    sbGet('bingo_rooms?id=eq.'+encodeURIComponent(savedRoom)+'&select=id,status')
-      .then(function(rows){
-        if(rows&&rows.length&&rows[0].status!=='encerrado'){go(savedRoom,false)}
+    buscarSala(savedRoom,'id,status')
+      .then(function(row){
+        if(row&&row.status!=='encerrado'){go(row.id,false)}
         else{novaSala()} /* sala guardada encerrada ou inexistente: cria sala nova */
       })
       .catch(function(){goLocal(savedRoom)}); /* sem internet: modo local com aviso, sincroniza ao voltar */
@@ -2746,7 +2766,7 @@ function enterAsOrador(forceNew){
 function entrarGrupoComoOrador(code){
   code=normalizeRoomCode(code);
   var err=$('#returnGroupErr');
-  if(!code){if(err)err.textContent='Coloque o código do seu grupo. Ex.: BINGO-4821';return;}
+  if(!code){if(err)err.textContent='Coloque o nome/código da sala. Ex.: 0101 ou FAMILIA';return;}
   if(err)err.textContent='';
   var btn=$('#btnReturnGroup');if(btn){btn.disabled=true;btn.textContent='Voltando pro grupo '+code+'...';}
   var liberar=function(){if(btn){btn.disabled=false;btn.textContent='↩ Voltar pro meu grupo como orador';}};
@@ -2766,15 +2786,15 @@ function entrarGrupoComoOrador(code){
     avisoTroca('↩ Você voltou pro grupo '+code+' como orador. Bolas, jogadores e pódio do jeito que estavam.');
     liberar();
   };
-  sbGet('bingo_rooms?id=eq.'+encodeURIComponent(code)+'&select=id,status,win_mode,speed,created_by')
-    .then(function(rows){
-      if(!rows||!rows.length){
+  buscarSala(code,'id,status,win_mode,speed,created_by')
+    .then(function(row){
+      if(!row){
         liberar();
         if(err)err.textContent='Grupo '+code+' não encontrado. Confira o código — ou crie um grupo novo aqui em cima.';
         else alert('Grupo '+code+' não encontrado. Confira o código.');
         return;
       }
-      var r=rows[0];
+      var r=row;code=r.id;
       if(r.created_by&&r.created_by!=='orador'){state.groupName=r.created_by;try{localStorage.setItem('bingo.groupName',state.groupName)}catch(e){}}
       if(r.win_mode)state.winMode=r.win_mode;
       if(r.speed)state.speed=r.speed;
@@ -2848,11 +2868,12 @@ function joinRoom(code,nome){
   var btn=$('#btnJoin');btn.disabled=true;btn.textContent='Entrando com a cartela '+fmtCard(escolhida)+'...';
   errEl.textContent='';
   var restaurarBtn=function(){btn.disabled=false;atualizarBotaoEntrar()};
-  sbGet('bingo_rooms?id=eq.'+encodeURIComponent(code)+'&select=id,status,winner_name,win_mode,speed,created_by')
-    .then(function(rows){
-      if(!rows||!rows.length)throw new Error('grupo-nao-encontrado');
-      if(rows[0].created_by&&rows[0].created_by!=='orador'){state.groupName=rows[0].created_by;try{localStorage.setItem('bingo.groupName',state.groupName)}catch(e){}}
-      var room=rows[0];
+  buscarSala(code,'id,status,winner_name,win_mode,speed,created_by')
+    .then(function(row){
+      if(!row)throw new Error('grupo-nao-encontrado');
+      code=row.id; /* id real da sala (0101 personalizada ou BINGO-4821 antiga) */
+      if(row.created_by&&row.created_by!=='orador'){state.groupName=row.created_by;try{localStorage.setItem('bingo.groupName',state.groupName)}catch(e){}}
+      var room=row;
       /* v20: partida encerrada nao tranca a porta — quem saiu pode
          voltar pro grupo, ver o podio e esperar o orador resetar. */
       state.winMode=room.win_mode||'full';state.speed=room.speed||3500;
@@ -3436,10 +3457,10 @@ window.addEventListener('DOMContentLoaded',function(){
   else if(state.role==='usuario'&&!state.userCardId){showRoleScreen()}
   else if(state.role){
     if(state.roomId){
-      sbGet('bingo_rooms?id=eq.'+encodeURIComponent(state.roomId)+'&select=id,status,winner_name,winner_card_id,win_mode,speed')
-        .then(function(rows){
-          if(rows&&rows.length){
-            var r=rows[0];
+      buscarSala(state.roomId,'id,status,winner_name,winner_card_id,win_mode,speed')
+        .then(function(row){
+          if(row){
+            var r=row;state.roomId=r.id;try{localStorage.setItem('bingo.room',r.id)}catch(e){}
             state.winMode=r.win_mode||'full';state.speed=r.speed||3500;
             if(state.role==='globo'){
               state.room={id:state.roomId,mode:'orador',playerName:'',playerCardId:null};
