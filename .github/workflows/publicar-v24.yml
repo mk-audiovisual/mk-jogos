@@ -1,0 +1,32 @@
+name: Publicar MK Jogos v24
+on:
+  push:
+    paths:
+      - ".github/workflows/publicar-v24.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descompactar v24 na raiz
+        run: |
+          set -e
+          rm -rf /tmp/mk-v24
+          mkdir -p /tmp/mk-v24
+          unzip -q -o mk-jogos-v24.zip -d /tmp/mk-v24
+          if [ -d /tmp/mk-v24/mk-jogos-v24 ]; then SRC=/tmp/mk-v24/mk-jogos-v24; else SRC=/tmp/mk-v24; fi
+          echo "Origem: $SRC"
+          ls -la "$SRC"
+          cp -a "$SRC"/. .
+          rm -f mk-jogos-v24.zip
+      - name: Commitar arquivos publicados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Sem mudanças"; exit 0; fi
+          git commit -m "Publicar MK Jogos v24 na raiz"
+          git push
