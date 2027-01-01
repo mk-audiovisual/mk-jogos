@@ -38,12 +38,12 @@ return{ganhos:ganhos,det:det,val:val,vencedores:vencedores,maior:maior}}
 const $=id=>document.getElementById(id);
 let pid=localStorage.getItem('mk-jogos-pid');if(!pid){pid='p'+Math.random().toString(36).slice(2,10);localStorage.setItem('mk-jogos-pid',pid)}
 $('nome').value=localStorage.getItem('mk-jogos-nome')||'';
-let sala=new URLSearchParams(location.search).get('sala')||'',estado=null,rodadaVista='',encerreiVista='',enviadoVista='',participeiVista='',ativaVista='',resultadoVista='',proximaTimer=null,voz=new Audio(),tick=null,online=false;
+let sala=new URLSearchParams(location.search).get('sala')||'',estado=null,rodadaVista='',encerreiVista='',enviadoVista='',participeiVista='',ativaVista='',resultadoVista='',proximaTimer=null,voz=new Audio(),vozGen=0,tick=null,online=false;
 CATS.forEach(c=>{let d=document.createElement('div');d.innerHTML='<label>'+c+'<input data-cat="'+c+'" autocomplete=off disabled></label>';$('cats').appendChild(d)});
 function meuNome(){let n=$('nome').value.trim();if(n)localStorage.setItem('mk-jogos-nome',n);return n}
 function norm(s){return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase()}
 function esc(s){return String(s||'').replace(/[<>&]/g,'')}
-function falarArquivo(f){voz.src='voz/'+f;voz.play().catch(()=>{})}
+function falarArquivo(f){let g=++vozGen;voz.pause();voz.muted=false;voz.volume=1;voz.src='voz/'+f;voz.play().catch(()=>{setTimeout(()=>{if(g===vozGen)voz.play().catch(()=>{})},500)})}
 function falar(nome,bem){let s=SLUG[norm(nome)];falarArquivo(s?s+(bem?'-acertou.mp3':'-errou.mp3'):(bem?'batalha-acertou-generico.mp3':'batalha-errou-generico.mp3'))}
 const BASES=['https://servidor.mkaudiovisualoficial.com.br'];
 async function pedido(path,opts){let erro;for(let vez=0;vez<3;vez++)for(let b of BASES){try{let ctl=new AbortController();let t=setTimeout(()=>ctl.abort(),4000);
