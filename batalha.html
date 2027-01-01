@@ -41,15 +41,22 @@ if(e.rodada)acompanharRodada(e.rodada)}
 function tituloOp(op){return String(op).split(' — ')[0]}
 function mostrarRodada(r){clearTimeout(playTimer);clearTimeout(proxTimer);clearTimeout(resumeTimer);faseVista='';ultimoVista='';
 $('opts').innerHTML='';r.opcoes.forEach((op,i)=>{let b=document.createElement('button');b.className='opt';b.textContent=(i+1)+'. '+tituloOp(op);b.disabled=true;b.onclick=()=>responder(i,b);$('opts').appendChild(b)});
-audio.src=r.previewUrl;audio.load();acompanharRodada(r)}
+previewIdx=0;audio.src=r.previewUrl;audio.load();acompanharRodada(r)}
+let previewIdx=0;
+function tocarAgora(r){let pos=(r.posicaoBase||0)+(r.playEm?Math.max(0,(Date.now()-r.playEm)/1000):0);
+if(audio.readyState>0){try{audio.currentTime=Math.min(pos,28)}catch(e){}}
+return audio.play().then(()=>{$('status').textContent='🎵 Tocando para todo mundo! Qual é o nome da música? Primeiro clique para tudo!'}).catch(err=>{
+let lista=(r.previews&&r.previews.length?r.previews:[r.previewUrl]);
+if(previewIdx<lista.length-1){previewIdx++;audio.src=lista[previewIdx];audio.load();return tocarAgora(r)}
+$('status').textContent='🔊 Aperte Play neste celular para liberar o som — você entra na música junto com a galera.';$('play').disabled=false;throw err})}
+audio.addEventListener('error',()=>{let r=estado&&estado.rodada;if(!r||r.fase!=='tocando')return;let lista=(r.previews&&r.previews.length?r.previews:[r.previewUrl]);if(previewIdx<lista.length-1){previewIdx++;audio.src=lista[previewIdx];audio.load();tocarAgora(r).catch(()=>{})}else $('status').textContent='A prévia desta música falhou. Aperte Iniciar para trocar de música.'});
 function liberarOpcoes(r){let fora=r.eliminados&&r.eliminados[pid];document.querySelectorAll('.opt').forEach(b=>b.disabled=!!fora||r.fase!=='tocando')}
 function tocarSincronizado(r){clearTimeout(playTimer);let espera=Math.max(0,(r.playEm||Date.now())-Date.now());
 playTimer=setTimeout(()=>{if(!estado||!estado.rodada||estado.rodada.id!==r.id||estado.rodada.fase!=='tocando')return;
-let pos=(r.posicaoBase||0)+Math.max(0,(Date.now()-r.playEm)/1000);try{audio.currentTime=Math.min(pos,28)}catch(e){}
-audio.play().then(()=>{$('status').textContent='🎵 Tocando para todo mundo! Qual é o nome da música? Primeiro clique para tudo!'}).catch(()=>{$('status').textContent='🔊 Aperte Play neste celular para liberar o som — você entra na música junto com a galera.';$('play').disabled=false});
+tocarAgora(r).catch(()=>{});
 liberarOpcoes(r)},espera)}
 function acompanharRodada(r){let chave=r.id+':'+r.fase+':'+(r.playEm||0);let m=MUSICAS[r.musica];
-$('play').disabled=!(r.fase==='liberada'||r.fase==='pausa');
+$('play').disabled=false;
 if(chave!==faseVista){faseVista=chave;
 if(r.fase==='liberada'){audio.pause();$('status').textContent='✅ Rodada liberada para todo mundo! Qualquer pessoa aperta 🔊 Play e todos escutam a mesma música juntos.';liberarOpcoes(r)}
 else if(r.fase==='tocando'){falarArquivo('batalha-valendo.mp3');$('status').textContent='🎵 Valendo! A música vai tocar para todo mundo...';tocarSincronizado(r)}
@@ -90,9 +97,9 @@ async function iniciar(automatico){let nome=meuNome();if(!nome){$('status').text
 if(!sala){$('status').textContent='Crie uma sala ou entre pelo código/link primeiro, pra todo mundo jogar junto.';return}
 $('iniciar').disabled=true;$('status').textContent='Buscando música conhecida...';
 try{let g=$('genero').value;let lista=MUSICAS.map((m,i)=>i).filter(i=>g==='todos'||MUSICAS[i][0]===g);let idx;do{idx=lista[Math.floor(Math.random()*lista.length)]}while(lista.length>1&&idx===ultimaMusica);ultimaMusica=idx;let m=MUSICAS[idx];
-let r=await fetch('https://itunes.apple.com/search?term='+encodeURIComponent(m[1])+'&media=music&entity=song&limit=5&country=BR');let j=await r.json();let t=j.results.find(x=>x.previewUrl);if(!t)throw 0;
+let r=await fetch('https://itunes.apple.com/search?term='+encodeURIComponent(m[1])+'&media=music&entity=song&limit=5&country=BR');let j=await r.json();let ts=j.results.filter(x=>x.previewUrl);let t=ts[0];if(!t)throw 0;let previews=[...new Set(ts.map(x=>x.previewUrl))];
 let erradas=embaralha(MUSICAS.map((x,i)=>i).filter(i=>i!==idx&&MUSICAS[i][0]===m[0])).slice(0,3);let ordem=embaralha([idx,...erradas]);
-let rodada={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),musica:idx,previewUrl:t.previewUrl,opcoes:ordem.map(i=>MUSICAS[i][2]),certa:ordem.indexOf(idx),fase:'liberada',posicaoBase:0,criador:pid,respostas:{},eliminados:{},ultimo:null,vencedor:null};
+let rodada={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),musica:idx,previewUrl:t.previewUrl,previews:previews,opcoes:ordem.map(i=>MUSICAS[i][2]),certa:ordem.indexOf(idx),fase:'liberada',posicaoBase:0,criador:pid,respostas:{},eliminados:{},ultimo:null,vencedor:null};
 await atualizar({rodada:rodada});$('status').textContent='✅ Rodada liberada! Aperta 🔊 Play para tocar para todo mundo.'}catch(e){$('status').textContent='Sem internet ou servidor fora agora. Confira a conexão e aperte Iniciar de novo.'}
 $('iniciar').disabled=false}
 async function poll(){if(!sala)return;try{let e=await lerEstado();if(e){estado=e;render();$('salaInfo').textContent='Sala '+sala+' online. Manda o link pra galera entrar!'}}catch(err){$('salaInfo').textContent='Sala '+sala+' sem servidor agora — tenta de novo em instantes.'}}
@@ -106,12 +113,16 @@ $('copiarLink').onclick=()=>{if(!sala){$('salaInfo').textContent='Crie ou entre 
 $('play').onclick=async()=>{if(!meuNome()){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}
 if(!estado||!estado.rodada){$('status').textContent='Aperte Iniciar primeiro para liberar a rodada.';return}
 let r=estado.rodada;
-// toque local libera o som deste aparelho
-try{audio.muted=true;await audio.play();audio.pause();audio.muted=false}catch(e){audio.muted=false}
-if(r.fase==='liberada'||r.fase==='pausa'){try{let atual=await lerEstado();if(atual&&atual.rodada&&atual.rodada.id===r.id&&(atual.rodada.fase==='liberada'||atual.rodada.fase==='pausa')){
-let restante=atual.rodada.restante||30000;let playEm=Date.now()+1500;
-await atualizar({rodada:Object.assign({},atual.rodada,{fase:'tocando',playEm:playEm,fimEm:playEm+restante,posicaoBase:atual.rodada.posicaoPausa||0})})}}catch(e){}}
-else if(r.fase==='tocando'){tocarSincronizado(r)}};
+// TOCA NA HORA neste celular, dentro do toque (sem isso o navegador bloqueia o som)
+let agora=Date.now();
+if(r.fase==='liberada'||r.fase==='pausa'){
+let rodadaLocal=Object.assign({},r,{fase:'tocando',playEm:agora,posicaoBase:r.posicaoPausa||0});
+estado=Object.assign({},estado,{rodada:rodadaLocal});faseVista='';
+tocarAgora(rodadaLocal).catch(()=>{});liberarOpcoes(rodadaLocal);
+try{let atual=await lerEstado();if(atual&&atual.rodada&&atual.rodada.id===r.id&&(atual.rodada.fase==='liberada'||atual.rodada.fase==='pausa')){
+let restante=atual.rodada.restante||30000;
+await atualizar({rodada:Object.assign({},atual.rodada,{fase:'tocando',playEm:agora,fimEm:agora+restante,posicaoBase:atual.rodada.posicaoPausa||0})})}}catch(e){}}
+else if(r.fase==='tocando'){tocarAgora(r).catch(()=>{})}};
 $('iniciar').onclick=()=>iniciar(false);
 $('nome').onchange=presenca;
 setInterval(poll,800);setInterval(presenca,20000);
