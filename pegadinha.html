@@ -291,9 +291,9 @@ function embaralhar(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.ran
 function inicial(nome){ return nome.trim().charAt(0).toUpperCase(); }
 
 /* ---------- cadastro ---------- */
-var SUGESTOES = ["Claudinho", "Júlio", "Felipe", "Jonathan", "David", "Mayara", "Mikael", "Mikaelly", "Sônia", "César"];
+var SUGESTOES = []; /* v25: sem nomes pre-cadastrados, so digitar */
 function renderChips(){
-  var box = $("quick-chips"); box.innerHTML = "";
+  var box = $("quick-chips"); box.innerHTML = ""; box.style.display = SUGESTOES.length ? "" : "none";
   SUGESTOES.forEach(function(nome){
     var b = document.createElement("button");
     b.className = "chip"; b.textContent = "+ " + nome;
@@ -402,7 +402,7 @@ function sortearJogador(cb){
       clearInterval(iv);
       nomeEl.textContent = escolhido.nome;
       who.textContent = "É você! Prepara que a pegadinha vem aí...";
-      try{var _m={"Claudinho":"claudinho","Júlio":"julio","Felipe":"felipe","Jonathan":"jonathan","David":"david","Mayara":"mayara","Mikael":"mikael","Mikaelly":"mikaelly","Sônia":"sonia","César":"cesar"};var _f=_m[escolhido.nome];if(_f&&vozLigada){tocar("voz/"+_f+".mp3");}}catch(e){}
+      try{var _m={"Claudinho":"claudinho","Júlio":"julio","Felipe":"felipe","Jonathan":"jonathan","David":"david","Mayara":"mayara","Mikael":"mikael","Mikaelly":"mikaelly","Sônia":"sonia","César":"cesar"};var _f=_m[(escolhido.nome||"").trim().split(/\s+/)[0]];if(_f&&vozLigada){tocar("voz/"+chamadaVariada(_f));}}catch(e){}
       beep(880, 0.15, 0.07); setTimeout(function(){ beep(1320,0.2,0.07); }, 130);
       setTimeout(function(){ ov.classList.add("hidden"); cb(escolhido); }, vozLigada ? 3400 : 1100);
     }
@@ -463,8 +463,11 @@ function desenharTimer(){
   bar.classList.toggle("low", tempoRestante <= 5);
 }
 
-var FRASES24={ganhou:16,perdeu:16,oi:12,zoacao:16,valendo:12,proxima:12,tempo:8,final:12};
-function fraseVariada(cat){try{let k='mk-frases24-'+cat,b=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(b)||!b.length){b=Array.from({length:FRASES24[cat]},(_,i)=>i+1);for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));let t=b[i];b[i]=b[j];b[j]=t}let ult=+localStorage.getItem(k+'-ult')||0;if(b.length>1&&b[0]===ult){let t=b[0];b[0]=b[1];b[1]=t}}let n=b.shift();localStorage.setItem(k,JSON.stringify(b));localStorage.setItem(k+'-ult',String(n));return 'frase-'+cat+'-'+String(n).padStart(2,'0')+'.mp3'}catch(e){return 'frase-'+cat+'-01.mp3'}}
+const FRASES25={ganhou:40,perdeu:40,oi:24,zoacao:24,valendo:24,proxima:24,final:24,tempo:16};
+function _saco25(chave,total){try{let k='mk-frases25-'+chave,b=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(b))b=[];b=b.filter((v,i)=>v>=1&&v<=total&&b.indexOf(v)===i);if(!b.length){let seed=localStorage.getItem('mk-frases25-aparelho');if(!seed){seed=String(Math.random()).slice(2);localStorage.setItem('mk-frases25-aparelho',seed)}let h=0;let s=seed+chave+(typeof sala!=='undefined'?sala:'')+Date.now();for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;let rnd=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296};b=Array.from({length:total},(_,i)=>i+1);for(let i=b.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));let t=b[i];b[i]=b[j];b[j]=t}let ult=+localStorage.getItem(k+'-ult')||0;if(b.length>1&&b[0]===ult){let t=b[0];b[0]=b[1];b[1]=t}}let n=b.shift();localStorage.setItem(k,JSON.stringify(b));localStorage.setItem(k+'-ult',String(n));return n}catch(e){return 1+Math.floor(Math.random()*total)}}
+function fraseVariada(cat){return 'frase-'+cat+'-'+String(_saco25(cat,FRASES25[cat])).padStart(2,'0')+'.mp3'}
+function aberturaVariada(slug,cat){return slug+'-'+cat+'-'+String(_saco25('ab-'+slug+'-'+cat,6)).padStart(2,'0')+'.mp3'}
+function chamadaVariada(slug){return slug+'-chamada-'+String(_saco25('chamada-'+slug,4)).padStart(2,'0')+'.mp3'}
 function responder(escolha){
   if(respondida) return;
   respondida = true;
@@ -497,7 +500,7 @@ function responder(escolha){
   var _slugs = {"Claudinho":"claudinho","Júlio":"julio","Felipe":"felipe","Jonathan":"jonathan","David":"david","Mayara":"mayara","Mikael":"mikael","Mikaelly":"mikaelly","Sônia":"sonia","César":"cesar"};
   var _slug = jogadorAtual ? _slugs[(jogadorAtual.nome||"").trim().split(/\s+/)[0]] : null;
   if(escolha === -1) tocar("voz/" + fraseVariada("tempo"));
-  else if(_slug){ tocar("voz/" + _slug + (acertou ? "-acertou.mp3" : "-errou.mp3")); tocar("voz/" + fraseVariada(acertou ? "ganhou" : "perdeu")); }
+  else if(_slug){ tocar("voz/" + aberturaVariada(_slug, acertou ? "ganhou" : "perdeu")); tocar("voz/" + fraseVariada(acertou ? "ganhou" : "perdeu")); }
   else tocar("voz/" + fraseVariada(acertou ? "ganhou" : "perdeu"));
   tocar(AUDIO["r" + atual.idx]);
   fb.className = "feedback show " + (acertou ? "ok" : "no");
@@ -597,7 +600,6 @@ function confete(n){
     var li = document.createElement("li"); li.textContent = q.q; ol.appendChild(li);
   });
 })();
-/*MK_JOGOS_PRE*/ addPlayer("Claudinho");addPlayer("Júlio");addPlayer("Felipe");addPlayer("Jonathan");addPlayer("David");addPlayer("Mayara");addPlayer("Mikael");addPlayer("Mikaelly");addPlayer("Sônia");addPlayer("César");
 renderPlayers(); renderChips(); atualizarPool();
 </script>
 <a href="./" style="position:fixed;left:10px;bottom:10px;z-index:9999;background:#111;color:#f5c542;border:1px solid #f5c542;border-radius:999px;padding:10px 14px;font-weight:700;text-decoration:none;font-family:system-ui">← MK Jogos</a></body>

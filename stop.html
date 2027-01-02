@@ -43,10 +43,13 @@ CATS.forEach(c=>{let d=document.createElement('div');d.innerHTML='<label>'+c+'<i
 function meuNome(){let n=$('nome').value.trim();if(n)localStorage.setItem('mk-jogos-nome',n);return n}
 function norm(s){return (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase()}
 function esc(s){return String(s||'').replace(/[<>&]/g,'')}
-const FRASES24={ganhou:16,perdeu:16,oi:12,zoacao:16,valendo:12,proxima:12,tempo:8,final:12};
-function fraseVariada(cat){try{let k='mk-frases24-'+cat,b=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(b)||!b.length){b=Array.from({length:FRASES24[cat]},(_,i)=>i+1);for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));let t=b[i];b[i]=b[j];b[j]=t}let ult=+localStorage.getItem(k+'-ult')||0;if(b.length>1&&b[0]===ult){let t=b[0];b[0]=b[1];b[1]=t}}let n=b.shift();localStorage.setItem(k,JSON.stringify(b));localStorage.setItem(k+'-ult',String(n));return 'frase-'+cat+'-'+String(n).padStart(2,'0')+'.mp3'}catch(e){return 'frase-'+cat+'-01.mp3'}}
+const FRASES25={ganhou:40,perdeu:40,oi:24,zoacao:24,valendo:24,proxima:24,final:24,tempo:16};
+function _saco25(chave,total){try{let k='mk-frases25-'+chave,b=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(b))b=[];b=b.filter((v,i)=>v>=1&&v<=total&&b.indexOf(v)===i);if(!b.length){let seed=localStorage.getItem('mk-frases25-aparelho');if(!seed){seed=String(Math.random()).slice(2);localStorage.setItem('mk-frases25-aparelho',seed)}let h=0;let s=seed+chave+(typeof sala!=='undefined'?sala:'')+Date.now();for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;let rnd=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296};b=Array.from({length:total},(_,i)=>i+1);for(let i=b.length-1;i>0;i--){let j=Math.floor(rnd()*(i+1));let t=b[i];b[i]=b[j];b[j]=t}let ult=+localStorage.getItem(k+'-ult')||0;if(b.length>1&&b[0]===ult){let t=b[0];b[0]=b[1];b[1]=t}}let n=b.shift();localStorage.setItem(k,JSON.stringify(b));localStorage.setItem(k+'-ult',String(n));return n}catch(e){return 1+Math.floor(Math.random()*total)}}
+function fraseVariada(cat){return 'frase-'+cat+'-'+String(_saco25(cat,FRASES25[cat])).padStart(2,'0')+'.mp3'}
+function aberturaVariada(slug,cat){return slug+'-'+cat+'-'+String(_saco25('ab-'+slug+'-'+cat,6)).padStart(2,'0')+'.mp3'}
+function chamadaVariada(slug){return slug+'-chamada-'+String(_saco25('chamada-'+slug,4)).padStart(2,'0')+'.mp3'}
 function falarArquivo(f,depois){let g=++vozGen;voz.pause();voz.muted=false;voz.volume=1;voz.src='voz/'+f;voz.onended=depois?()=>{if(g===vozGen){voz.onended=null;falarArquivo(depois)}}:null;voz.play().catch(()=>{setTimeout(()=>{if(g===vozGen)voz.play().catch(()=>{})},500)})}
-function falar(nome,bem){let s=SLUG[norm(nome)];if(s)falarArquivo(s+(bem?'-acertou.mp3':'-errou.mp3'),fraseVariada(bem?'ganhou':'perdeu'));else falarArquivo(fraseVariada(bem?'ganhou':'perdeu'))}
+function falar(nome,bem){let s=SLUG[norm(nome).split(' ')[0]];if(s)falarArquivo(aberturaVariada(s,bem?'ganhou':'perdeu'),fraseVariada(bem?'ganhou':'perdeu'));else falarArquivo(fraseVariada(bem?'ganhou':'perdeu'))}
 const BASES=['https://servidor.mkaudiovisualoficial.com.br'];
 async function pedido(path,opts){let erro;for(let vez=0;vez<3;vez++)for(let b of BASES){try{let ctl=new AbortController();let t=setTimeout(()=>ctl.abort(),4000);
 let r=await fetch(b+'/api/bingo/rest/'+path,Object.assign({headers:{'Content-Type':'application/json'},signal:ctl.signal},opts||{}));clearTimeout(t);
@@ -194,4 +197,4 @@ $('copiarLink').onclick=()=>{if(!sala){$('salaInfo').textContent='Crie ou entre 
 $('iniciar').onclick=()=>iniciar();$('parar').onclick=parar;$('nome').onchange=presenca;
 setInterval(poll,900);setInterval(presenca,20000);
 if(sala){let n16=sala;sala='';entrarSalaNome16(n16)}render();
-</script><script>document.addEventListener('pointerdown',function oi24(){document.removeEventListener('pointerdown',oi24);setTimeout(function(){if(voz.paused)falarArquivo(fraseVariada('oi'))},400)},true);</script></body></html>
+</script><script>document.addEventListener('pointerdown',function oi25(){document.removeEventListener('pointerdown',oi25);setTimeout(function(){if(voz.paused)falarArquivo(fraseVariada('oi'))},400)},true);</script></body></html>
