@@ -1,0 +1,31 @@
+name: Publicar MK Jogos v26
+on:
+  push:
+    paths:
+      - '.github/workflows/publicar-v26.yml'
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descompactar v26 na raiz
+        run: |
+          sha256sum mk-jogos-v26-publicar.zip
+          mkdir -p /tmp/v26
+          unzip -o mk-jogos-v26-publicar.zip -d /tmp/v26
+          find /tmp/v26 -type f | sort
+          src=/tmp/v26
+          entries=$(find /tmp/v26 -mindepth 1 -maxdepth 1 | wc -l)
+          if [ "$entries" -eq 1 ]; then
+            only=$(find /tmp/v26 -mindepth 1 -maxdepth 1)
+            if [ -d "$only" ]; then src="$only"; fi
+          fi
+          cp -a "$src"/. .
+          rm -f mk-jogos-v26-publicar.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publicar MK Jogos v26" || echo "sem mudancas"
+          git push
