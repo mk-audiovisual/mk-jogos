@@ -918,11 +918,11 @@ else if(r.fase==='fim'){audio.pause();liberarOpcoes(r);
 document.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(i===r.certa)b.classList.add('certa');if(r.ultimo&&i===r.ultimo.escolha&&!r.ultimo.certo)b.classList.add('errada')});
 if(r.vencedor){$('status').textContent='🎉 Nossa, '+r.vencedor.nome+'! Você acertou primeiro! Parabéns! Era '+m[2]+', de '+m[3]+'. +10 pontos! Próxima música já vem...';
 if(ultimoVista!==r.vencedor.ts){ultimoVista=r.vencedor.ts;falar(r.vencedor.nome,true)}
-if(r.vencedor.id===pid||r.criador===pid){clearTimeout(proxTimer);proxTimer=setTimeout(()=>iniciar(true),6000)}}
+if(r.vencedor.id===pid){clearTimeout(proxTimer);proxTimer=setTimeout(()=>iniciar(true,r.id),6000)}else if(r.criador===pid){clearTimeout(proxTimer);proxTimer=setTimeout(()=>{if(estado&&estado.rodada&&estado.rodada.id===r.id&&estado.rodada.fase==='fim')iniciar(true,r.id)},9500)}}
 else{if(r.ultimo&&!r.ultimo.certo&&ultimoVista!==r.ultimo.ts){ultimoVista=r.ultimo.ts;falar(r.ultimo.nome,false)}
 $('status').textContent='⏰ Ninguém acertou! Era '+m[2]+', de '+m[3]+'. Próxima já vem...';
-if(r.criador===pid){clearTimeout(proxTimer);proxTimer=setTimeout(()=>iniciar(true),5000)}}}}
-if(r.fase==='tocando'&&r.fimEm&&Date.now()>r.fimEm&&r.criador===pid&&encerreiVista!==r.id){encerreiVista=r.id;atualizar({rodada:Object.assign({},r,{fase:'fim'})}).catch(()=>{})}}
+if(r.criador===pid){clearTimeout(proxTimer);proxTimer=setTimeout(()=>iniciar(true,r.id),5000)}}}}
+if(r.fase==='tocando'&&r.fimEm&&Date.now()>r.fimEm+3000&&encerreiVista!==r.id){encerreiVista=r.id;atualizar({rodada:Object.assign({},r,{fase:'fim'})}).catch(()=>{})}}
 async function retomar(r){try{let atual=await lerEstado();if(!atual||!atual.rodada||atual.rodada.id!==r.id||atual.rodada.fase!=='pausa')return;
 let restante=atual.rodada.restante||20000;let playEm=Date.now()+1200;
 await atualizar({rodada:Object.assign({},atual.rodada,{fase:'tocando',playEm:playEm,fimEm:playEm+restante,posicaoBase:atual.rodada.posicaoPausa||0})})}catch(e){}}
@@ -943,7 +943,7 @@ let jog=Object.keys(atual.jogadores||{}).filter(id=>agora-(atual.jogadores[id].t
 if(jog.length&&jog.every(id=>rodada.eliminados[id]))rodada.fase='fim'}
 await atualizar(extra)}catch(e){$('status').textContent='Sem servidor agora — tenta de novo em instantes.';poll()}}
 function embaralha(a){return a.sort(()=>Math.random()-.5)}
-async function iniciar(automatico){let nome=meuNome();if(!nome){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}
+async function iniciar(automatico,esperadoId){let nome=meuNome();if(!nome){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}
 if(!sala){$('status').textContent='Crie uma sala ou entre pelo código/link primeiro, pra todo mundo jogar junto.';return}
 $('iniciar').disabled=true;$('status').textContent='Buscando música conhecida...';
 try{let g=$('genero').value;let lista=MUSICAS.map((m,i)=>i).filter(i=>g==='todos'||MUSICAS[i][0]===g);
@@ -951,8 +951,10 @@ try{let g=$('genero').value;let lista=MUSICAS.map((m,i)=>i).filter(i=>g==='todos
    quem apertar Iniciar, nao so neste celular). So recomeca o ciclo
    quando acabarem todas do genero, e mesmo assim nao repete a ultima. */
 let atualSala=await lerEstado().catch(()=>null);
+if(automatico&&esperadoId&&atualSala&&atualSala.rodada&&atualSala.rodada.id!==esperadoId){$('iniciar').disabled=false;return}
 let tocadas=(atualSala&&Array.isArray(atualSala.tocadas)?atualSala.tocadas:[]).filter(i=>MUSICAS[i]);
-let disponiveis=lista.filter(i=>tocadas.indexOf(i)<0);
+let titToc=new Set(tocadas.map(i=>norm(MUSICAS[i][2]).replace(/[\u2060]/g,''))),urlToc=new Set(tocadas.map(i=>MUSICAS[i][4]).filter(Boolean));
+let disponiveis=lista.filter(i=>tocadas.indexOf(i)<0&&!titToc.has(norm(MUSICAS[i][2]).replace(/[\u2060]/g,''))&&!(MUSICAS[i][4]&&urlToc.has(MUSICAS[i][4])));
 if(!disponiveis.length){let ultima=tocadas.length?tocadas[tocadas.length-1]:ultimaMusica;
 tocadas=tocadas.filter(i=>(g!=='todos'&&MUSICAS[i][0]!==g)||i===ultima);
 disponiveis=lista.filter(i=>tocadas.indexOf(i)<0)}
@@ -969,8 +971,8 @@ if(ts.length&&nota(ts[0])>=2){idx=cand;m=mc;previews=[...new Set(ts.filter(x=>no
 falharam.push(cand)}catch(e){falharam.push(cand)}}
 if(idx<0)throw 0;
 ultimaMusica=idx;tocadas=[...new Set([...tocadas,...falharam,idx])];
-let erradas=[],vistos=new Set([m[2]]);
-for(let i of embaralha(MUSICAS.map((x,i)=>i).filter(i=>i!==idx&&MUSICAS[i][0]===m[0]))){if(vistos.has(MUSICAS[i][2]))continue;vistos.add(MUSICAS[i][2]);erradas.push(i);if(erradas.length===3)break}
+let erradas=[],vistos=new Set([norm(m[2]).replace(/[\u2060]/g,'')]);
+for(let i of embaralha(MUSICAS.map((x,i)=>i).filter(i=>i!==idx&&MUSICAS[i][0]===m[0]))){let vt=norm(MUSICAS[i][2]).replace(/[\u2060]/g,'');if(vistos.has(vt))continue;vistos.add(vt);erradas.push(i);if(erradas.length===3)break}
 let ordem=embaralha([idx,...erradas]);
 let rodada={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),musica:idx,previewUrl:previews[0],previews:previews,opcoes:ordem.map(i=>MUSICAS[i][2]),certa:ordem.indexOf(idx),fase:'liberada',posicaoBase:0,criador:pid,respostas:{},eliminados:{},ultimo:null,vencedor:null};
 await atualizar({rodada:rodada,tocadas:tocadas});$('status').textContent='✅ Rodada liberada! Aperta 🔊 Play para tocar para todo mundo.'}catch(e){$('status').textContent='Sem internet ou servidor fora agora. Confira a conexão e aperte Iniciar de novo.'}
@@ -983,7 +985,7 @@ async function gravarCodigo(cod,est){return pedidoJogos('/api/jogos/sala',{metho
 function salaAtiva16(e){if(!e||e.excluida)return false;let jog=e.jogadores||{};return Object.keys(jog).some(id=>Date.now()-(jog[id].ts||0)<120000)}
 function minimizarSala16(){if(!sala)return;$('painelSala').style.display='none';$('barraSala').style.display='flex';$('barraSalaNome').textContent='Sala '+(salaNome||sala)}
 function mostrarSala16(){$('painelSala').style.display='';$('barraSala').style.display='none'}
-function sairSalaLocal(msg){sala='';salaNome='';estado=null;history.replaceState(null,'',location.pathname);$('codigoSala').value='';mostrarSala16();$('salaInfo').textContent=msg;$('galera').innerHTML='<span>ninguém ainda</span>';$('placar').textContent='Entre na sala para pontuar.';['opts','cats','resultado'].forEach(id=>{let e=$(id);if(e)e.innerHTML=''})}
+function sairSalaLocal(msg){clearTimeout(playTimer);clearTimeout(proxTimer);clearTimeout(resumeTimer);audio.pause();vozGen++;voz.pause();sala='';salaNome='';estado=null;history.replaceState(null,'',location.pathname);$('codigoSala').value='';mostrarSala16();$('salaInfo').textContent=msg;$('galera').innerHTML='<span>ninguém ainda</span>';$('placar').textContent='Entre na sala para pontuar.';['opts','cats','resultado'].forEach(id=>{let e=$(id);if(e)e.innerHTML=''})}
 async function criarSalaNome16(nome){let reg=await lerCodigo('MUSICA-REG-'+nome);let atual=reg&&reg.estado&&reg.estado.codigoAtual;
 if(atual){let r=await lerCodigo(atual);if(r&&salaAtiva16(r.estado))return null}
 let direto=await lerCodigo('MUSICA-'+nome);if(direto&&salaAtiva16(direto.estado))return null;
@@ -1000,7 +1002,7 @@ let nome=normSala($('codigoSala').value);if(!nome){$('salaInfo').textContent='Di
 $('salaInfo').textContent='Criando sala '+nome+'...';
 try{let cod=await criarSalaNome16(nome);if(!cod){$('salaInfo').textContent='Sala '+nome+' já existe e está ativa. Entre nela ou crie outro nome.';return}ligarSala(cod,nome)}
 catch(e){$('salaInfo').textContent='Sem servidor agora — não deu para criar a sala '+nome+'. Tente de novo.'}};
-$('entrarSala').onclick=()=>{if(!meuNome()){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}let c=$('codigoSala').value.trim();if(c)ligarSala(c)};
+$('entrarSala').onclick=()=>{if(!meuNome()){$('status').textContent='Digite seu nome primeiro, mano!';$('nome').focus();return}let c=$('codigoSala').value.trim();if(c)entrarSalaNome16(c)};
 $('excluirSala').onclick=async()=>{if(!sala){$('salaInfo').textContent='Entre numa sala primeiro para excluir.';return}
 if(!confirm('Excluir a sala '+(salaNome||sala)+'? Todo mundo sai e dá para criar uma nova com o mesmo nome.'))return;
 let cod=sala,nome=salaNome;try{await gravarCodigo(cod,{excluida:true,rodada:null});if(nome&&nome.indexOf('MUSICA-')!==0)await gravarCodigo('MUSICA-REG-'+nome,{codigoAtual:null,excluidaEm:Date.now()})}catch(e){}
